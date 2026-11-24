@@ -43,6 +43,7 @@ Item {
     case "menu": return menuForm.expanded ? Motion.panelWidth : Motion.menuWidth
     case "launch": return Motion.launchWidth
     case "clipboard": return Motion.launchWidth
+    case "command": return Motion.launchWidth
     case "control": return Motion.controlWidth
     case "media": return Motion.mediaWidth
     case "power": return Motion.powerWidth
@@ -72,6 +73,7 @@ Item {
     case "menu": return menuForm.expanded ? Motion.panelHeight : Motion.menuHeight
     case "launch": return surface.listHeight(launchRows)
     case "clipboard": return surface.listHeight(Math.min(Motion.maxRows, clipForm.rowCount))
+    case "command": return surface.listHeight(Math.min(Motion.maxRows, commandForm.rowCount))
     case "control": return Motion.controlHeight + Motion.idleHeight
     case "media": return Motion.mediaHeight + Motion.idleHeight
     case "power": return Motion.powerHeight + Motion.idleHeight
@@ -358,6 +360,23 @@ Item {
                 SequentialAnimation {
                   PauseAnimation { duration: clipForm.shown ? Motion.contentLead : 0 }
                   NumberAnimation { duration: clipForm.shown ? Motion.contentIn : Motion.contentOut; easing.type: Easing.OutCubic }
+                }
+              }
+            }
+
+            // The command centre: Omarchy's menu tree in the island's own
+            // drawing. Same mount pattern as the clipboard above.
+            CommandForm {
+              id: commandForm
+              island: surface.island
+              anchors.fill: parent
+              shown: island.shownForm === "command"
+              opacity: shown ? 1 : 0
+              visible: opacity > 0
+              Behavior on opacity {
+                SequentialAnimation {
+                  PauseAnimation { duration: commandForm.shown ? Motion.contentLead : 0 }
+                  NumberAnimation { duration: commandForm.shown ? Motion.contentIn : Motion.contentOut; easing.type: Easing.OutCubic }
                 }
               }
             }

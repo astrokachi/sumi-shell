@@ -3,7 +3,7 @@ import Quickshell
 import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
-import "Model.js" as Model
+import "CommandModel.js" as Model
 import "Motion.js" as Motion
 import "."
 
