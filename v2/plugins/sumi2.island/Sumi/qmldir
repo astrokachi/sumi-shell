@@ -1,0 +1,18 @@
+module Sumi
+singleton ClipboardStore 1.0 ClipboardStore.qml
+ClipboardForm 1.0 ClipboardForm.qml
+CommandForm 1.0 CommandForm.qml
+ControlForm 1.0 ControlForm.qml
+IdleForm 1.0 IdleForm.qml
+Island 1.0 Island.qml
+IslandSurface 1.0 IslandSurface.qml
+LaunchForm 1.0 LaunchForm.qml
+MediaForm 1.0 MediaForm.qml
+MenuForm 1.0 MenuForm.qml
+OsdForm 1.0 OsdForm.qml
+PanelForm 1.0 PanelForm.qml
+PowerForm 1.0 PowerForm.qml
+Shadow 1.0 Shadow.qml
+Spring 1.0 Spring.qml
+SystemState 1.0 SystemState.qml
+ThemeForm 1.0 ThemeForm.qml
