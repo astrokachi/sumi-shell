@@ -20,6 +20,16 @@ PanelWindow {
 
   property var targetScreen: null
 
+  // A press on any other monitor while shown. Connect it to the same close
+  // as the overlay's own click-outside area.
+  signal dismissRequested()
+
+  DismissTwins {
+    active: window.shown && window.shownKeyboardFocus !== WlrKeyboardFocus.None
+    ownScreen: window.targetScreen
+    onDismissed: window.dismissRequested()
+  }
+
   function focusedScreen() {
     var monitor = Hyprland.focusedMonitor
     var name = monitor ? String(monitor.name || "") : ""

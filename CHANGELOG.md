@@ -6,6 +6,57 @@ about speed, the measurement before and after. Newest first. Add new work under
 
 ## Unreleased
 
+## 0.2.0 (2026-11-27)
+
+### Motion
+
+- **Everything comes from somewhere.** The motion rules every surface
+  follows are now written down in `SumiTokens.qml`: a card grows from the
+  glyph that opened it and goes back there; position and size move on
+  springs, state changes on short tweens; arrivals take their time and
+  departures don't; going deeper has a direction; distances stay small.
+- **Overlays grow from a point.** `ParkedOverlayWindow` took one of nine
+  fixed screen positions to grow from; it now takes the exact point
+  (`revealFrom`), and the surface drifts a few pixels toward it as it
+  settles.
+- **The menu unfolds from its trigger.** The bar logo and the menu glyph
+  pass their position when they open it, so the menu grows from that end of
+  its top edge (measured: a menu opened from the logo keeps its left and top
+  edges still) and folds back there. From a keybinding, from the middle of
+  its top edge.
+- **Menu depth has a direction.** Going into a submenu the rows arrive from
+  the right; coming back out, from the left, on a spring that picks up
+  mid-move when keys step quickly through levels. The search field stays.
+- **The OSD rises and sinks.** It was mapped per show, so it could only pop.
+  It is now parked like the other overlays, rises 8 px out of the bottom
+  edge as it fades in, and sinks back as it leaves. A new value while it is
+  up changes in place.
+- **Toasts leave the way they came,** lifting a little toward the bar and
+  receding as they fade, instead of fading where they stood.
+- **Two shared timings.** About twenty hand-picked hover and toggle
+  durations now use `SumiMotion.hoverMs` (120 ms: hover, press) and
+  `SumiMotion.stateMs` (180 ms: toggles, segments, chevrons, folds), and all
+  of them now switch off with Hyprland's animations.
+
+### Fixes
+
+- **Omarchy 4.6.** The notch bar used the shell's `ScreenMoveRemap`, which
+  4.6 removed, so the bar failed to load and Omarchy's stock bar stood in.
+  The guard is gone; the bar stays mapped through screen changes, as
+  Omarchy's own does.
+- **The control center is back on the right,** under the status glyphs that
+  open it, as a free-hanging card, rather than centred under the notch.
+- **No halo around open cards.** The island cards' shadow was two blurred
+  copies of the card cropped at a fixed padding, which drew a hard-edged dark
+  box reaching over the bar, and Hyprland's layer blur smeared what was
+  under it. The shadow is now a `RectangularShadow` with a true soft falloff
+  that fades out by a hanging card's top edge, and the island layers are out
+  of the blur rule: they are opaque, so the blur only ever showed in that
+  shadow.
+- **`SumiIsland` loads.** An `id` starting with a capital letter
+  (`Default`) is not allowed in QML; it kept the notch bar from loading.
+
+
 ### Lock screen
 
 - **A quiet lock screen.** The date and a light time sit in the middle over
@@ -69,6 +120,18 @@ about speed, the measurement before and after. Newest first. Add new work under
   whatever speed it has, so reopening something while it closes turns around
   smoothly instead of jumping. It only draws frames while moving, and jumps
   when Hyprland's animations are off.
+- **Cards grow from the glyph that opened them.** `SumiMotion.originX` maps
+  the bar trigger into the card's own coordinates, so the scale sits on the
+  card rather than the whole layer and its top edge stays put: the control
+  center opens from the status cluster, the tray from its chevron, the
+  calendar from the time and the controls card from the notch. A launcher
+  summoned by a keybinding has no trigger, so it keeps an honest centred
+  origin. All of it uses the same spring and opacity values as before, and
+  still snaps when Hyprland's animations are off.
+- **The small motions stop showing off.** A dock icon lifts once when an app
+  launches instead of bouncing until it opens; workspace dots settle in
+  180 ms instead of ringing at damping 0.42; the notification deck uses the
+  shell's own ease-out over 260 ms with no 2% overshoot on every re-layout.
 - **Surfaces settle in on a gentle spring.** The control center, launcher,
   command menu and notch controls open with response 0.38 s and damping 0.75:
   about 90% there in 180 ms, a ~1.5% overshoot, then a soft settle, scaling

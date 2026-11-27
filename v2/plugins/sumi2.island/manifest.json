@@ -1,1 +1,0 @@
-{"schemaVersion":1,"id":"sumi2.island","name":"Island","version":"0.1.0","author":"astrokachi","license":"MIT","description":"A black pill that breathes: the clock at rest, and every surface growing out of it.","kinds":["bar"],"entryPoints":{"bar":"Sumi/Island.qml"}}

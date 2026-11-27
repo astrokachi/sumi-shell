@@ -2,8 +2,8 @@ import QtQuick
 import QtQuick.Effects
 import qs.Commons
 
-// One app in the dock. It grows toward the pointer, bounces while its app
-// starts, and wears a dot while the app has windows open.
+// One app in the dock. It grows toward the pointer, answers a launch once,
+// and wears a dot while the app has windows open.
 Item {
   id: icon
 
@@ -83,13 +83,20 @@ Item {
     Behavior on opacity { NumberAnimation { duration: 90 } }
   }
 
+  // One lift and settle when the launch starts. A loop would keep drawing
+  // frames while the user is waiting for the app, and read as a toy.
+  onLaunchingChanged: {
+    if (!icon.launching) {
+      launchPulse.stop()
+      lift = 0
+      return
+    }
+    launchPulse.restart()
+  }
   SequentialAnimation {
-    running: icon.launching
-    loops: Animation.Infinite
-    alwaysRunToEnd: true
-    NumberAnimation { target: icon; property: "lift"; to: icon.base * 0.42; duration: 300; easing.type: Easing.OutQuad }
-    NumberAnimation { target: icon; property: "lift"; to: 0; duration: 300; easing.type: Easing.InQuad }
-    PauseAnimation { duration: 120 }
+    id: launchPulse
+    NumberAnimation { target: icon; property: "lift"; to: icon.base * 0.14; duration: Style.duration(120); easing.type: Easing.OutCubic }
+    NumberAnimation { target: icon; property: "lift"; to: 0; duration: Style.duration(180); easing.type: Easing.OutCubic }
   }
 
   // Running indicator, in the plate's bottom padding.

@@ -22,7 +22,7 @@ done
 config=${XDG_CONFIG_HOME:-$HOME/.config}
 state_dir=${XDG_STATE_HOME:-$HOME/.local/state}/sumi
 plugins_dir="$config/omarchy/plugins"
-suite=(notch menu osd notifications lock image-picker battery-saver)
+suite=(notch menu osd notifications lock image-picker battery-saver agents)
 
 say() { printf '%s\n' "$*"; }
 run() { if $dry_run; then say "  would: $*" >&2; else "$@"; fi; }

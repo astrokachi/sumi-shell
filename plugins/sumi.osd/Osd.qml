@@ -131,11 +131,17 @@ Item {
     function ping(): string { return "ok" }
   }
 
-  // Sumi.ScaledOverlayWindow, not qs.Ui's OverlayWindow, which stays invisible
-  // while the shell is drawn at 1.25x (see that file).
-  Sumi.ScaledOverlayWindow {
+  // Parked rather than mapped per show (see ParkedOverlayWindow), so it can
+  // leave as well as arrive. It rises out of the bottom edge it sits on and
+  // sinks back into it; a new value while it is up changes in place.
+  Sumi.ParkedOverlayWindow {
     id: panel
     shown: root.opened
+    // Grows toward a point below the card, placed so that settling from its
+    // starting scale lifts it by exactly the shared drift.
+    revealFrom: Qt.point(width / 2,
+      card.y + card.height + Style.space(osdMotion.drift) / (1 - osdMotion.settleFrom))
+    Sumi.SumiTokens { id: osdMotion }
     shownKeyboardFocus: WlrKeyboardFocus.None
     WlrLayershell.namespace: "omarchy-osd"
     // Visual-only surface: keep the layer-shell input region empty so the OSD
@@ -145,20 +151,22 @@ Item {
     BorderSurface {
       id: card
       width: card.borderLeft + root.pad + root.contentWidth + root.pad + card.borderRight
-      height: card.borderTop + root.pad + Style.font.displayLarge + root.pad + card.borderBottom
+      // A little more room top and bottom, so the pill reads as a pill and the
+  // text is not pressed against the round ends.
+  height: card.borderTop + root.pad + Style.space(4) + Style.font.displayLarge + root.pad + Style.space(4) + card.borderBottom
       anchors.horizontalCenter: parent.horizontalCenter
       anchors.bottom: parent.bottom
       anchors.bottomMargin: Style.space(67)
-      color: Util.alpha(Commons.Color.background, 0.92)
-      borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, 1)
-      radius: 14
-      opacity: root.opened ? 1 : 0
+      // An island, like the pill: black, no outline, fully rounded.
+      color: "#0A0A0A"
+      borderSpec: Border.none()
+      radius: height / 2
 
       Row {
         anchors.fill: parent
-        anchors.topMargin: card.borderTop + root.pad
+        anchors.topMargin: card.borderTop + root.pad + Style.space(4)
         anchors.rightMargin: card.borderRight + root.pad
-        anchors.bottomMargin: card.borderBottom + root.pad
+        anchors.bottomMargin: card.borderBottom + root.pad + Style.space(4)
         anchors.leftMargin: card.borderLeft + root.pad
         spacing: root.hasProgress ? root.gap : root.messageGap
         Item {

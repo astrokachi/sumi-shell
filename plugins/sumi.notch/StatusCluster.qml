@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import "SumiMotion.js" as SumiMotion
 
 // The bar's status glyphs, as in the Sumi design: Bluetooth, Wi-Fi and
 // sound (faint when off), the battery with its percentage, and the button
@@ -68,7 +69,7 @@ Row {
     height: Style.space(22)
     radius: cluster.host.ds.rChip
     color: Qt.rgba(cluster.ink.r, cluster.ink.g, cluster.ink.b, cluster.centerOpen || buttonHover.hovered ? 0.14 : 0.09)
-    Behavior on color { ColorAnimation { duration: 120 } }
+    Behavior on color { ColorAnimation { duration: Style.duration(SumiMotion.hoverMs) } }
 
     SumiIcon {
       anchors.centerIn: parent

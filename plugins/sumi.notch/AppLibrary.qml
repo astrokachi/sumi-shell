@@ -45,6 +45,13 @@ PanelWindow {
   WlrLayershell.keyboardFocus: wanted ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
   // A click anywhere outside the card closes it.
+  // Clicking on another monitor closes it too.
+  DismissTwins {
+    active: library.wanted
+    ownScreen: library.screen
+    onDismissed: library.dismissed()
+  }
+
   MouseArea {
     anchors.fill: parent
     onClicked: library.dismissed()

@@ -20,6 +20,16 @@ PanelWindow {
 
   property var targetScreen: focusedScreen()
 
+  // A press on any other monitor while shown. Connect it to the same close
+  // as the overlay's own click-outside area.
+  signal dismissRequested()
+
+  DismissTwins {
+    active: window.shown && window.shownKeyboardFocus !== WlrKeyboardFocus.None
+    ownScreen: window.targetScreen
+    onDismissed: window.dismissRequested()
+  }
+
   function focusedScreen() {
     var monitor = Hyprland.focusedMonitor
     var name = monitor ? String(monitor.name || "") : ""
@@ -33,9 +43,23 @@ PanelWindow {
   // bounce. Input and focus follow `shown` at once; only the drawing moves.
   // Off with Hyprland's animations (Style.duration).
   property bool animateReveal: true
-  // Where the settle grows from: the trigger for a dropdown, the middle for
-  // a dialog.
+  // Where the settle grows from, in this window's coordinates: the glyph
+  // that opened it, when there is one (`revealFrom`, a Qt.point), else a
+  // point on the screen named by `revealOrigin`: the edge a card hangs on,
+  // or the middle for a dialog with nothing to point at. The whole surface
+  // scales toward that point, so a card far from it also drifts a few pixels
+  // toward where it came from, and goes back there when it closes.
   property int revealOrigin: Item.Center
+  property var revealFrom: null
+  readonly property point revealPoint: {
+    if (revealFrom) return Qt.point(revealFrom.x, revealFrom.y)
+    var w = width, h = height, o = revealOrigin
+    var x = (o === Item.TopLeft || o === Item.Left || o === Item.BottomLeft) ? 0
+      : (o === Item.TopRight || o === Item.Right || o === Item.BottomRight) ? w : w / 2
+    var y = (o === Item.TopLeft || o === Item.Top || o === Item.TopRight) ? 0
+      : (o === Item.BottomLeft || o === Item.Bottom || o === Item.BottomRight) ? h : h / 2
+    return Qt.point(x, y)
+  }
   readonly property real reveal: revealSpring.value
   SumiTokens { id: motion }
   SumiSpring {
@@ -92,16 +116,14 @@ PanelWindow {
     // Opaque well before the settle ends, so it reads as arriving, not fading.
     value: Math.max(0, Math.min(1, window.reveal / motion.opaqueAt))
   }
-  Binding {
-    target: window.contentItem
-    property: "scale"
-    value: motion.settleFrom + (1 - motion.settleFrom) * window.reveal
+  Scale {
+    id: revealScale
+    origin.x: window.revealPoint.x
+    origin.y: window.revealPoint.y
+    xScale: motion.settleFrom + (1 - motion.settleFrom) * window.reveal
+    yScale: xScale
   }
-  Binding {
-    target: window.contentItem
-    property: "transformOrigin"
-    value: window.revealOrigin
-  }
+  Component.onCompleted: window.contentItem.transform = [revealScale]
 
   // Right-to-left languages read the overlay mirrored.
   Binding {

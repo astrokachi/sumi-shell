@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import "SumiMotion.js" as SumiMotion
 
 // An on/off switch: the track fills with ink when on.
 Rectangle {
@@ -17,7 +18,7 @@ Rectangle {
   radius: height / 2
   color: checked ? ink : Qt.rgba(ink.r, ink.g, ink.b, 0.18)
   opacity: locked ? 0.35 : 1
-  Behavior on color { ColorAnimation { duration: 160 } }
+  Behavior on color { ColorAnimation { duration: Style.duration(SumiMotion.stateMs) } }
 
   Rectangle {
     width: parent.height - Style.space(4)
@@ -26,7 +27,7 @@ Rectangle {
     anchors.verticalCenter: parent.verticalCenter
     x: control.checked ? parent.width - width - Style.space(2) : Style.space(2)
     color: control.checked ? control.knob : "white"
-    Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    Behavior on x { NumberAnimation { duration: Style.duration(SumiMotion.stateMs); easing.type: Easing.OutCubic } }
   }
 
   HoverHandler { enabled: !control.locked; cursorShape: Qt.PointingHandCursor }

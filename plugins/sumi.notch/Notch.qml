@@ -74,19 +74,35 @@ Item {
 
   HoverHandler { id: hover }
 
-  // The island floats a little below the top edge as a pill.
-  Rectangle {
+  // The pill: no outline, a soft ambient shadow, and a hairline of light
+  // along the top edge. A glass pill keeps its faint edge — it needs one to
+  // exist at all on a bright wallpaper — but black and solid pills draw no
+  // border.
+  SumiIsland {
+    id: pill
     visible: notch.host.notchShape === "island"
     anchors.fill: parent
-    anchors.topMargin: Style.space(3)
-    anchors.bottomMargin: Style.space(3)
+    anchors.topMargin: Style.space(4)
+    anchors.bottomMargin: Style.space(2)
     radius: height / 2
-    color: notch.host.notchColor
-    border.width: 1
-    border.color: notch.host.notchEdge
+    // A black pill is black, like the hardware. Glass and solid follow the
+    // theme as before.
+    color: notch.host.notchTone === "black" ? notch.host.ds.island : notch.host.notchColor
+    // A glass pill is see-through, so it can't carry a shadow of its own
+    // shape; black and solid pills do.
+    strength: notch.host.notchTone === "black" || notch.host.notchTone === "solid" ? 1 : 0
     scale: press.pressed ? 0.985 : 1
     Behavior on color { ColorAnimation { duration: 200 } }
     Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+
+    Rectangle {
+      visible: notch.host.notchTone === "glass"
+      anchors.fill: parent
+      radius: parent.radius
+      color: "transparent"
+      border.width: 1
+      border.color: notch.host.notchEdge
+    }
   }
 
   NotchShape {

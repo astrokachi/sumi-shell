@@ -11,6 +11,11 @@ Item {
   property string screenName: ""
   property bool inNotch: false
   property string fixedEdge: "start"
+  // Where the entry sits in bar.layout, and the window that drags it.
+  property string section: ""
+  property int entryIndex: -1
+  property var dragWindow: null
+  readonly property bool lifted: !!dragWindow && dragWindow.dragHost === slot
 
   readonly property string moduleName: entry ? Util.canonicalWidgetId(String(entry.id || "")) : ""
   readonly property var moduleSettings: {
@@ -49,6 +54,10 @@ Item {
   implicitHeight: host.barSize
   width: implicitWidth
   height: implicitHeight
+  // Lifted, it leaves a faint copy where it was; the window draws the one
+  // under the pointer.
+  opacity: lifted ? 0.25 : dragArmed ? 0.6 : 1
+  Behavior on opacity { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
 
   Loader {
     id: loader
@@ -58,6 +67,49 @@ Item {
     sourceComponent: slot.registryEntry ? slot.registryEntry.component : null
     onLoaded: slot.inject()
     onStatusChanged: if (status === Loader.Error) console.warn("sumi.notch: widget " + slot.moduleName + " failed to load")
+  }
+
+  // Drag the widget along the bar to move it: press and hold it a moment
+  // (it dims a little when it can go), then drag. A plain click, even one
+  // that wanders a few pixels on a clickpad, always reaches the widget.
+  // Above the widget, but handlers alone take nothing from it; only a held
+  // press that then travels takes the pointer over.
+  property bool dragArmed: false
+  readonly property int holdToDragMs: 220
+
+  Item {
+    anchors.fill: parent
+    z: 1
+    visible: !!slot.dragWindow && slot.width > 0
+
+    PointHandler {
+      id: holdPoint
+      acceptedButtons: Qt.LeftButton
+      onActiveChanged: if (!active && !dragHandler.active) slot.dragArmed = false
+    }
+
+    Timer {
+      interval: slot.holdToDragMs
+      running: holdPoint.active && !slot.dragArmed
+      onTriggered: slot.dragArmed = true
+    }
+
+    DragHandler {
+      id: dragHandler
+      target: null
+      // Until the hold arms it, no distance is far enough.
+      dragThreshold: slot.dragArmed ? Style.space(3) : 100000
+      grabPermissions: PointerHandler.CanTakeOverFromAnything
+      onActiveChanged: {
+        if (active) {
+          slot.dragWindow.beginDrag(slot, centroid.scenePressPosition, centroid.scenePosition)
+        } else {
+          slot.dragArmed = false
+          if (slot.dragWindow && slot.dragWindow.dragHost === slot) slot.dragWindow.endDrag()
+        }
+      }
+      onCentroidChanged: if (active && slot.dragWindow) slot.dragWindow.trackDrag(centroid.scenePosition)
+    }
   }
 
   function inject() {

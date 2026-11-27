@@ -24,7 +24,7 @@ QtObject {
   readonly property bool wifiConnected: ssid !== ""
 
   property Process wifiProbe: Process {
-    command: ["bash", "-c", "nmcli -t radio wifi; nmcli -t -f ACTIVE,SIGNAL,SSID dev wifi 2>/dev/null | grep '^yes:' | head -1"]
+    command: ["bash", "-c", "nmcli -t radio wifi; nmcli -t -f ACTIVE,SIGNAL,SSID dev wifi list --rescan no 2>/dev/null | grep '^yes:' | head -1"]
     stdout: StdioCollector {
       onStreamFinished: {
         var lines = text.split("\n")
@@ -43,9 +43,31 @@ QtObject {
     }
   }
 
-  function refreshWifi() {
-    if (!wifiProbe.running) wifiProbe.running = true
+  // A refresh asked for mid-probe runs once that probe ends, so a change that
+  // lands during one is never lost.
+  property bool wifiProbeAgain: false
+  property Connections wifiProbeDone: Connections {
+    target: state.wifiProbe
+    function onExited() {
+      if (state.wifiProbeAgain) { state.wifiProbeAgain = false; state.wifiProbe.running = true }
+    }
   }
+
+  function refreshWifi() {
+    if (wifiProbe.running) wifiProbeAgain = true
+    else wifiProbe.running = true
+  }
+
+  // NetworkManager reports every connect, disconnect and radio change here,
+  // so the label follows within a moment instead of waiting for the poll.
+  property Process wifiMonitor: Process {
+    command: ["nmcli", "monitor"]
+    running: true
+    stdout: SplitParser { onRead: state.wifiChanged.restart() }
+    onExited: wifiMonitorRestart.restart()
+  }
+  property Timer wifiMonitorRestart: Timer { interval: 5000; onTriggered: state.wifiMonitor.running = true }
+  property Timer wifiChanged: Timer { interval: 250; onTriggered: state.refreshWifi() }
 
   function setWifi(on) {
     state.wifiOn = on
@@ -64,7 +86,22 @@ QtObject {
 
   // ---- Wi-Fi networks: scan, join, leave, forget ------------------------------
 
-  property var networks: []
+  // The scan as found; `networks` marks the connected one from `ssid`, the
+  // same value the bar shows, so the list and the header never disagree.
+  property var scannedNetworks: []
+  readonly property var networks: {
+    var cur = state.ssid
+    var list = scannedNetworks.map(function(n) {
+      return { ssid: n.ssid, inUse: cur !== "" && n.ssid === cur, signal: n.signal,
+        security: n.security, secure: n.secure, known: n.known }
+    })
+    list.sort(function(a, b) {
+      if (a.inUse !== b.inUse) return a.inUse ? -1 : 1
+      if (a.known !== b.known) return a.known ? -1 : 1
+      return b.signal - a.signal
+    })
+    return list
+  }
   property bool scanning: false
   // The network a join is in flight for, and the last failure and its network.
   property string joining: ""
@@ -114,7 +151,7 @@ QtObject {
           if (a.known !== b.known) return a.known ? -1 : 1
           return b.signal - a.signal
         })
-        state.networks = list
+        state.scannedNetworks = list
       }
     }
     onExited: state.scanning = false
@@ -201,10 +238,25 @@ QtObject {
     if (adapter) adapter.enabled = on
   }
 
+  function hasHumanName(device) {
+    var label = String(device.name || device.deviceName || "").trim()
+    if (label === "") return false
+    if (/^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(label)) return false
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(label)) return false
+    return true
+  }
+
   readonly property var bluetoothDevices: {
     var values = Bluetooth.devices ? Bluetooth.devices.values : []
     var out = []
-    for (var i = 0; i < values.length; i++) if (values[i] && (values[i].name || values[i].deviceName)) out.push(values[i])
+    for (var i = 0; i < values.length; i++) {
+      var d = values[i]
+      if (!d) continue
+      // Unnamed devices report their address (or a UUID) as their name; only
+      // keep those if they are already paired.
+      if (!hasHumanName(d) && !(d.paired || d.bonded || d.trusted)) continue
+      out.push(d)
+    }
     out.sort(function(a, b) {
       if (a.connected !== b.connected) return a.connected ? -1 : 1
       if (a.paired !== b.paired) return a.paired ? -1 : 1
@@ -220,9 +272,35 @@ QtObject {
 
   function toggleDevice(device) {
     if (!device) return
-    if (device.connected) device.disconnect()
-    else if (device.paired) device.connect()
-    else device.pair()
+    if (device.connected) disconnectDevice(device)
+    else if (device.paired || device.bonded || device.trusted) connectDevice(device)
+    else pairDevice(device)
+  }
+
+  // Through omarchy-bluetooth-device, which powers the adapter on and trusts
+  // the device first, so a remembered device reconnects on its own later.
+  function bluetoothAction(action, device) {
+    var address = device ? String(device.address || "") : ""
+    if (!/^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/.test(address)) return false
+    Util.execDetached("omarchy-bluetooth-device " + action + " " + address)
+    return true
+  }
+
+  function connectDevice(device) {
+    if (!bluetoothAction("connect", device) && device) device.connect()
+  }
+
+  function disconnectDevice(device) {
+    if (!bluetoothAction("disconnect", device) && device) device.disconnect()
+  }
+
+  function pairDevice(device) {
+    if (!bluetoothAction("pair", device) && device) device.pair()
+  }
+
+  // Disconnects if needed, then removes the pairing from BlueZ.
+  function forgetDevice(device) {
+    if (!bluetoothAction("forget", device) && device) device.forget()
   }
 
   // ---- Sound -------------------------------------------------------------------

@@ -5,6 +5,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import qs.Commons
 import "Icons.js" as Icons
+import "SumiMotion.js" as SumiMotion
 
 // The launcher, as in the Sumi design: one search line, results grouped
 // into Applications, Actions and Files, and a footer naming what Enter does.
@@ -20,6 +21,7 @@ PanelWindow {
 
   readonly property var ds: host.ds
   readonly property var dock: host.dock
+  readonly property bool lineIcons: dock.appIconStyle === "line"
   readonly property color ink: ds.ink
   readonly property color ink2: ds.ink2
   readonly property color ink3: ds.ink3
@@ -88,17 +90,23 @@ PanelWindow {
   readonly property var rows: {
     var out = []
     var apps = []
+    // With no search: every app, A–Z.
+    var others = []
     var library = launcher.dock.library
     for (var i = 0; i < library.length; i++) {
       var app = library[i]
+      var row = { kind: "App", title: app.name, sub: String(app.entry.genericName || app.entry.comment || ""), app: app }
+      if (!launcher.needle) { others.push(row); continue }
       // Name first, then what it is ("Terminal" finds Foot), then its id.
-      var s = launcher.needle
-        ? Math.max(score(app.name), score(app.entry.genericName) - 5, score(app.id) - 10)
-        : (launcher.dock.isPinned(app.id) ? 1 : 0)
-      if (s > 0) apps.push({ kind: "App", title: app.name, sub: String(app.entry.genericName || app.entry.comment || ""), app: app, score: s })
+      var s = Math.max(score(app.name), score(app.entry.genericName) - 5, score(app.id) - 10)
+      if (s > 0) { row.score = s; apps.push(row) }
     }
-    apps.sort(function(a, b) { return b.score - a.score || a.title.localeCompare(b.title) })
-    apps = apps.slice(0, launcher.needle ? 4 : 6)
+    if (launcher.needle) {
+      apps.sort(function(a, b) { return b.score - a.score || a.title.localeCompare(b.title) })
+      apps = apps.slice(0, 8)
+    } else {
+      others.sort(function(a, b) { return a.title.localeCompare(b.title) })
+    }
 
     var actions = []
     for (var j = 0; j < launcher.actionCatalog.length; j++) {
@@ -117,7 +125,8 @@ PanelWindow {
       out.push({ header: true, title: title })
       for (var k = 0; k < list.length; k++) out.push(Object.assign({}, list[k], { idx: n++ }))
     }
-    push(launcher.needle ? "Applications" : "In the dock", apps)
+    push("Applications", apps)
+    push("All apps", others)
     push("Actions", actions)
     push("Files", launcher.fileHits)
     return out
@@ -248,6 +257,13 @@ PanelWindow {
     target: launcher.wanted ? 1 : 0
   }
 
+  // Clicking on another monitor closes it too.
+  DismissTwins {
+    active: launcher.wanted
+    ownScreen: launcher.screen
+    onDismissed: launcher.dismissed()
+  }
+
   MouseArea {
     anchors.fill: parent
     onClicked: launcher.dismissed()
@@ -275,29 +291,39 @@ PanelWindow {
           }
         }
 
+      // A card hanging straight under the pill, as in the reference: black,
+      // no outline, soft shadow. Clipped to its bottom corners, so rows
+      // scroll away under the top edge the way they do under the pill.
       Rectangle {
         id: card
-        scale: launcher.ds.settleFrom + (1 - launcher.ds.settleFrom) * launcher.appear
+        // A keyboard-opened launcher has no trigger to grow from; its top
+        // centre is the honest origin, as for any centred dialog.
+        transform: Scale {
+          origin.x: SumiMotion.originX(card, null, card.width / 2)
+          origin.y: 0
+          xScale: launcher.ds.settleFrom + (1 - launcher.ds.settleFrom) * launcher.appear
+          yScale: xScale
+        }
         width: Style.space(520)
         height: column.implicitHeight
         x: Math.round((parent.width - width) / 2)
-        y: Math.round(parent.height * 0.15)
-        radius: launcher.ds.rPanel
-        color: launcher.host.panelBackground
-        border.width: 1
-        border.color: launcher.ds.line
-        clip: true
+        y: launcher.host.barSize + Style.space(-4)
+
+        SumiIsland {
+          anchors.fill: parent
+          radius: launcher.ds.rIsland
+          color: launcher.ds.island
+          flushTop: true
+          shadowAbove: false
+          strength: launcher.appear
+        }
 
         MouseArea { anchors.fill: parent }
 
-        Rectangle {
-          anchors.top: parent.top
-          anchors.topMargin: 1
-          anchors.horizontalCenter: parent.horizontalCenter
-          width: parent.width - 2 * parent.radius
-          height: 1
-          color: launcher.ds.highlight
-        }
+        // The rows, clipped to the card's bottom corners.
+        Item {
+          anchors.fill: parent
+          clip: true
 
         Column {
           id: column
@@ -343,7 +369,10 @@ PanelWindow {
                   var step = event.key === Qt.Key_Down ? 1 : -1
                   if (count > 0) {
                     if (launcher.actionsOpen) launcher.actionCursor = (launcher.actionCursor + step + count) % count
-                    else launcher.cursor = (launcher.cursor + step + count) % count
+                    else {
+                      launcher.cursor = (launcher.cursor + step + count) % count
+                      resultList.revealCursor()
+                    }
                   }
                   event.accepted = true
                 } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
@@ -420,17 +449,47 @@ PanelWindow {
               font.pixelSize: 13 + launcher.ds.textBump
             }
 
-            Repeater {
+            // Scrolls once the rows outgrow the cap; only the visible rows
+            // are built, so listing every app stays cheap.
+            ListView {
+              id: resultList
+              readonly property int fullHeight: {
+                var h = 0
+                var rows = launcher.rows
+                for (var r = 0; r < rows.length; r++) h += rows[r].header === true ? Style.space(30) : Style.space(40)
+                return h
+              }
+              visible: !launcher.actionsOpen
+              width: parent.width - Style.space(16)
+              height: launcher.actionsOpen ? 0 : Math.min(fullHeight, Style.space(440))
+              clip: true
+              boundsBehavior: Flickable.StopAtBounds
               model: launcher.actionsOpen ? [] : launcher.rows
+              Connections {
+                target: launcher
+                function onQueryChanged() { resultList.positionViewAtBeginning() }
+              }
 
-              Item {
+              // Keep the keyboard cursor in view, along with its section's
+              // header when it is the section's first row.
+              function revealCursor() {
+                var rows = launcher.rows
+                for (var r = 0; r < rows.length; r++) {
+                  if (rows[r].header === true || rows[r].idx !== launcher.cursor) continue
+                  if (r > 0 && rows[r - 1].header === true) positionViewAtIndex(r - 1, ListView.Contain)
+                  positionViewAtIndex(r, ListView.Contain)
+                  return
+                }
+              }
+
+              delegate: Item {
                 id: entry
                 required property var modelData
                 readonly property int resultIndex: modelData.header === true ? -1 : modelData.idx
                 readonly property bool current: modelData.header !== true && resultIndex === launcher.cursor
                 readonly property string glyph: modelData.kind === "App"
-                  ? Icons.appGlyph(modelData.app.id) : (modelData.glyph || "")
-                width: parent.width - Style.space(16)
+                  ? (launcher.lineIcons ? Icons.appGlyph(modelData.app.id) : "") : (modelData.glyph || "")
+                width: ListView.view.width
                 height: modelData.header === true ? Style.space(30) : Style.space(40)
 
                 Text {
@@ -466,16 +525,19 @@ PanelWindow {
                       color: entry.current ? launcher.ink : launcher.ink2
                     }
 
+                    // Follows the dock's icon style (bar.notch.appIcons):
+                    // grayscale in "line", the app's own colours in "original".
                     Image {
                       visible: entry.glyph === "" && entry.modelData.kind === "App"
                       anchors.centerIn: parent
-                      width: 18
-                      height: 18
+                      width: launcher.lineIcons ? 18 : 20
+                      height: width
                       source: entry.modelData.kind === "App" ? entry.modelData.app.icon : ""
                       sourceSize.width: 48
                       sourceSize.height: 48
                       smooth: true
-                      layer.enabled: true
+                      mipmap: true
+                      layer.enabled: launcher.lineIcons
                       layer.effect: MultiEffect { saturation: -1 }
                     }
                   }
@@ -620,10 +682,11 @@ PanelWindow {
             }
           }
         }
-      }
+        }
       }
     }
   }
+ }
 
   component KeyChip: Rectangle {
     id: chip

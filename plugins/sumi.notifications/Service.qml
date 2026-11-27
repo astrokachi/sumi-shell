@@ -687,8 +687,10 @@ Item {
   //
   // One clock for the whole deck: each card interpolates from `was` to its
   // placement by t. A Behavior per card would restart on every retarget.
-  readonly property var sceneCurve: [0.21, 1.02, 0.73, 1.0, 1.0, 1.0]
-  readonly property int sceneDuration: Style.duration(320)
+  // One shared ease-out, with no overshoot: the cards know where they are
+  // going, and a bounce in every re-layout was the loudest thing on screen.
+  readonly property var sceneCurve: Style.easeOut
+  readonly property int sceneDuration: Style.duration(260)
 
   property real t: 1                 // 0..1, eased, shared by every card
   property var was: ({})             // where each card was when the target moved
@@ -744,11 +746,13 @@ Item {
     sceneRun.restart()
   }
 
-  // A leaving card fades exactly where it was while the others close over it.
+  // A leaving card goes back the way it came: it lifts a little toward the
+  // bar it dropped from and recedes as it fades, while the others close over
+  // the gap. Only a few pixels, so it never crosses the card above it.
   function restingPlace(key) {
     var prev = was[key]
     // front: true keeps its text on the way out instead of blanking a frame.
-    return { y: prev ? prev.y : 0, scale: prev ? prev.scale : 1, opacity: 0,
+    return { y: (prev ? prev.y : 0) - Style.space(8), scale: (prev ? prev.scale : 1) * 0.97, opacity: 0,
              height: prev ? prev.height : 0, z: 2000, front: true,
              hidden: false, count: 1 }
   }

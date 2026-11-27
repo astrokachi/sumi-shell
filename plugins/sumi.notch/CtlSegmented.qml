@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import "SumiMotion.js" as SumiMotion
 
 // A row of mutually exclusive choices, the current one raised.
 Rectangle {
@@ -29,7 +30,7 @@ Rectangle {
     height: control.height - Style.space(4)
     radius: Style.space(5)
     color: Qt.rgba(control.ink.r, control.ink.g, control.ink.b, 0.16)
-    Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    Behavior on x { NumberAnimation { duration: Style.duration(SumiMotion.stateMs); easing.type: Easing.OutCubic } }
   }
 
   Row {

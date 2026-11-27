@@ -133,6 +133,43 @@ Item {
     controlCenterScreen = ""
   }
 
+  // The screen whose calendar is open.
+  property string calendarScreen: ""
+
+  function toggleCalendar(screenName) {
+    var name = screenName || focusedScreenName()
+    calendarScreen = calendarScreen === name ? "" : name
+  }
+
+  function closeCalendar() {
+    calendarScreen = ""
+  }
+
+  // The screen whose tray (apps running in the background) is open.
+  property string trayScreen: ""
+
+  function toggleTray(screenName) {
+    var name = screenName || focusedScreenName()
+    trayScreen = trayScreen === name ? "" : name
+  }
+
+  function closeTray() {
+    trayScreen = ""
+  }
+
+  // Writes a widget's settings back to its layout entry in shell.json, through
+  // the shell's facade for that entry, the way the stock widget saves them.
+  WidgetShell {
+    id: clockShell
+    host: root
+    moduleName: "omarchy.clock"
+  }
+
+  function updateEntry(id, entry) {
+    if (id === "omarchy.clock") return clockShell.updateEntryInline(id, entry)
+    return false
+  }
+
   // The screen whose control panel is open, and the tab it opens on.
   property string customizeScreen: ""
   property string controlTab: "quick"
@@ -185,6 +222,20 @@ Item {
       for (var j = 0; j < list.length; j++) out.push(list[j])
     }
     return out
+  }
+
+  // A widget's layout entry (its settings) wherever it's kept: on the bar,
+  // in the tray, or put away under bar.notch.off. null when it's nowhere.
+  function entryFor(id) {
+    var placed = entries(["left", "centerBegin", "center", "centerEnd", "right", "tray"])
+    for (var i = 0; i < placed.length; i++)
+      if (placed[i] && Util.canonicalWidgetId(String(placed[i].id || "")) === id) return placed[i]
+    var off = Array.isArray(notchConfig.off) ? notchConfig.off : []
+    for (var k = 0; k < off.length; k++) {
+      var entry = off[k] && off[k].entry
+      if (entry && Util.canonicalWidgetId(String(entry.id || "")) === id) return entry
+    }
+    return null
   }
 
   // ---- expansion -----------------------------------------------------------
@@ -363,9 +414,13 @@ Item {
   onControlCenterScreenChanged: if (controlCenterScreen !== "") closeMenusExcept("controlCenter")
   onCustomizeScreenChanged: if (customizeScreen !== "") closeMenusExcept("customize")
   onActivePopoutChanged: if (activePopout) closeMenusExcept("popout")
+  onCalendarScreenChanged: if (calendarScreen !== "") closeMenusExcept("calendar")
+  onTrayScreenChanged: if (trayScreen !== "") closeMenusExcept("tray")
 
   function closeMenusExcept(keep) {
     if (keep !== "controlCenter") controlCenterScreen = ""
+    if (keep !== "calendar") calendarScreen = ""
+    if (keep !== "tray") trayScreen = ""
     if (keep !== "customize") customizeScreen = ""
     if (keep !== "launcher") launcherOpen = false
     if (keep !== "popout" && activePopout) {
@@ -564,6 +619,8 @@ Item {
       if (root.controlCenterScreen === "") root.toggleControlCenter("")
     }
     function closeControlCenter(): void { root.closeControlCenter() }
+    function calendar(): void { root.toggleCalendar("") }
+    function tray(): void { root.toggleTray("") }
     function launcher(): void { root.toggleLauncher() }
     function launcherWith(text: string): void {
       root.launcherQuery = text
@@ -582,7 +639,7 @@ Item {
       if (reg && reg.widgets) for (var k in reg.widgets) meta[k] = reg.widgets[k].metadata
       return JSON.stringify({ hosts: root.debugBarGeometry(), registry: reg && reg.widgets ? Object.keys(reg.widgets) : null, meta: meta,
         services: { nightlight: !!root.nightlightService, notifications: !!root.notificationsService, idle: !!root.idleService },
-        menus: { controlCenter: root.controlCenterScreen, customize: root.customizeScreen, launcher: root.launcherOpen,
+        menus: { controlCenter: root.controlCenterScreen, calendar: root.calendarScreen, tray: root.trayScreen, customize: root.customizeScreen, launcher: root.launcherOpen,
           popout: !!root.activePopout, external: Object.keys(root.externalMenus) } })
     }
   }

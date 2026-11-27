@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Commons
 import "NotchLayout.js" as NotchLayout
+import "SumiMotion.js" as SumiMotion
 
 // Layout: the bar's widgets as chips, group by group in the order they run
 // along the bar. Drag a chip to rearrange it, within a group or into
@@ -165,7 +166,7 @@ Item {
             color: page.dropKey === group.modelData.key ? Qt.rgba(page.ctl.ink.r, page.ctl.ink.g, page.ctl.ink.b, 0.11) : page.ctl.wash
             border.width: page.dropKey === group.modelData.key ? 1 : 0
             border.color: Qt.rgba(page.ctl.ink.r, page.ctl.ink.g, page.ctl.ink.b, 0.25)
-            Behavior on color { ColorAnimation { duration: 100 } }
+            Behavior on color { ColorAnimation { duration: Style.duration(SumiMotion.hoverMs) } }
 
             Component.onCompleted: page.registerTarget({ key: group.modelData.key, box: box, flow: chips })
             Component.onDestruction: page.unregisterTarget(box)
@@ -321,7 +322,7 @@ Item {
       : Qt.rgba(page.ctl.ink.r, page.ctl.ink.g, page.ctl.ink.b, off ? 0 : 0.08)
     border.width: off ? 1 : 0
     border.color: Qt.rgba(page.ctl.ink.r, page.ctl.ink.g, page.ctl.ink.b, 0.2)
-    Behavior on color { ColorAnimation { duration: 120 } }
+    Behavior on color { ColorAnimation { duration: Style.duration(SumiMotion.stateMs) } }
 
     Row {
       id: chipRow

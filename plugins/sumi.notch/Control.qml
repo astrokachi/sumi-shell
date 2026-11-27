@@ -5,6 +5,7 @@ import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
 import "NotchLayout.js" as NotchLayout
+import "SumiMotion.js" as SumiMotion
 
 // The notch's control panel, opened by right-clicking the notch: quick
 // toggles and actions, where each widget sits on the bar, how the bar looks,
@@ -79,6 +80,13 @@ PanelWindow {
   WlrLayershell.keyboardFocus: wanted ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
   // A click anywhere outside the card closes it.
+  // Clicking on another monitor closes it too.
+  DismissTwins {
+    active: ctl.wanted
+    ownScreen: ctl.screen
+    onDismissed: ctl.host.closeCustomize()
+  }
+
   MouseArea {
     anchors.fill: parent
     acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -316,8 +324,13 @@ PanelWindow {
     // geometry made the card shake whenever the notch's width eased.
     x: Math.max(Style.space(8), Math.round((ctl.width - width) / 2))
     opacity: Math.max(0, Math.min(1, ctl.appear / ctl.ds.opaqueAt))
-    scale: ctl.ds.settleFrom + (1 - ctl.ds.settleFrom) * ctl.appear
-    transformOrigin: Item.Top
+    // The notch is the handle: the card unfolds from the point it hangs on.
+    transform: Scale {
+      origin.x: SumiMotion.originX(surface, ctl.anchorItem, surface.width / 2)
+      origin.y: 0
+      xScale: ctl.ds.settleFrom + (1 - ctl.ds.settleFrom) * ctl.appear
+      yScale: xScale
+    }
     y: ctl.host.barSize + Style.space(6)
     radius: Style.space(14)
     color: ctl.paper

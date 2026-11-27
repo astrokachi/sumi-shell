@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Widgets
 import qs.Commons
+import "SumiMotion.js" as SumiMotion
 
 // The control center, as in the Sumi design, with each part opening in
 // place for more: Wi-Fi to pick a network and join it, Bluetooth to connect
@@ -15,6 +16,7 @@ PanelWindow {
   required property var host
   required property var bar
   required property string screenName
+  required property Item anchorItem
 
   readonly property var ds: host.ds
   readonly property var sys: host.system
@@ -30,6 +32,8 @@ PanelWindow {
   property string open: ""
   // The one Wi-Fi network showing its password field or actions, by SSID.
   property string openNetwork: ""
+  // The one Bluetooth device showing its actions, by address.
+  property string openDevice: ""
 
   // Bring an item into the scrolled view, top first if it is taller.
   function reveal(item) {
@@ -56,6 +60,7 @@ PanelWindow {
     if (open === "display") sys.refreshDisplays()
     if (open === "clocks") { sys.refreshClocks(); sys.refreshWeather() }
     if (open !== "bluetooth" && sys.discovering) sys.setDiscovering(false)
+    if (open !== "bluetooth") openDevice = ""
   }
 
   readonly property var nightlight: host.nightlightService
@@ -140,15 +145,11 @@ PanelWindow {
     property: "opacity"
     value: Math.max(0, Math.min(1, cc.appear / cc.ds.opaqueAt))
   }
-  Binding {
-    target: cc.contentItem
-    property: "scale"
-    value: cc.ds.settleFrom + (1 - cc.ds.settleFrom) * cc.appear
-  }
-  Binding {
-    target: cc.contentItem
-    property: "transformOrigin"
-    value: Item.TopRight
+  // Clicking on another monitor closes it too.
+  DismissTwins {
+    active: cc.wanted
+    ownScreen: cc.screen
+    onDismissed: cc.host.closeControlCenter()
   }
 
   MouseArea {
@@ -158,16 +159,37 @@ PanelWindow {
 
   Rectangle {
     id: panel
-    anchors.right: parent.right
-    anchors.rightMargin: Style.space(10)
+    // Hangs under the status glyphs at the right end of the bar, which open
+    // it, a little clear of the bar: a card of its own, not part of the pill.
+    x: cc.width - width - Style.space(10)
     y: cc.host.barSize + Style.space(8)
     width: Style.space(340)
     height: Math.min(body.implicitHeight + Style.space(24), cc.height - y - Style.space(12))
-    radius: cc.ds.rPanel
-    color: cc.host.panelBackground
-    border.width: 1
-    border.color: cc.ds.line
-    clip: true
+    radius: cc.ds.rIsland
+    color: "transparent"
+    // Grows from the status glyphs that opened it, not its own centre.
+    transform: Scale {
+      origin.x: SumiMotion.originX(panel, cc.anchorItem, panel.width / 2)
+      origin.y: 0
+      xScale: cc.ds.settleFrom + (1 - cc.ds.settleFrom) * cc.appear
+      yScale: xScale
+    }
+
+    SumiIsland {
+      anchors.fill: parent
+      radius: cc.ds.rIsland
+      color: cc.ds.island
+      shadowAbove: false
+      strength: cc.appear
+    }
+
+    // The rows sit in a card clipped to its corners, so nothing spills past
+    // the curve.
+    Rectangle {
+      anchors.fill: parent
+      radius: cc.ds.rIsland
+      color: "transparent"
+      clip: true
 
     focus: cc.wanted
     Keys.onEscapePressed: {
@@ -351,15 +373,9 @@ PanelWindow {
               Repeater {
                 model: cc.sys.bluetoothOn ? cc.sys.bluetoothDevices.filter(function(d) { return d.paired || cc.sys.discovering }).slice(0, 8) : []
 
-                ListRow {
+                DeviceRow {
                   required property var modelData
-                  glyph: "bluetooth"
-                  title: String(modelData.name || modelData.deviceName)
-                  detail: modelData.pairing ? "Pairing…"
-                    : modelData.connected ? ("Connected" + (modelData.batteryAvailable ? " · " + Math.round(modelData.battery * 100) + "%" : ""))
-                    : modelData.paired ? "Not connected" : "Tap to pair"
-                  checked: modelData.connected
-                  onClicked: cc.sys.toggleDevice(modelData)
+                  dev: modelData
                 }
               }
             }
@@ -795,7 +811,7 @@ PanelWindow {
                   size: 12
                   color: cc.ink3
                   rotation: batteryFold.open ? 90 : 0
-                  Behavior on rotation { NumberAnimation { duration: 140 } }
+                  Behavior on rotation { NumberAnimation { duration: Style.duration(SumiMotion.stateMs) } }
                 }
               }
 
@@ -829,7 +845,7 @@ PanelWindow {
                       height: parent.height
                       radius: cc.ds.rRow
                       color: current ? cc.ds.on : "transparent"
-                      Behavior on color { ColorAnimation { duration: 140 } }
+                      Behavior on color { ColorAnimation { duration: Style.duration(SumiMotion.stateMs) } }
 
                       // Text only, as in the design, kept inside its segment.
                       Text {
@@ -887,6 +903,7 @@ PanelWindow {
         }
       }
     }
+    }
   }
 
   // ---- pieces --------------------------------------------------------------------
@@ -922,7 +939,7 @@ PanelWindow {
       height: width
       radius: width / 2
       color: crow.on ? cc.ds.on : cc.raised2
-      Behavior on color { ColorAnimation { duration: 160 } }
+      Behavior on color { ColorAnimation { duration: Style.duration(SumiMotion.stateMs) } }
 
       SumiIcon {
         anchors.centerIn: parent
@@ -975,7 +992,7 @@ PanelWindow {
       size: 12
       color: cc.ink3
       rotation: crow.expanded ? 90 : 0
-      Behavior on rotation { NumberAnimation { duration: 140 } }
+      Behavior on rotation { NumberAnimation { duration: Style.duration(SumiMotion.stateMs) } }
     }
   }
 
@@ -989,7 +1006,7 @@ PanelWindow {
     width: parent ? parent.width : 0
     radius: cc.ds.rTile
     color: on ? cc.ds.on : tileHover.hovered ? cc.raised2 : cc.raised
-    Behavior on color { ColorAnimation { duration: 160 } }
+    Behavior on color { ColorAnimation { duration: Style.duration(SumiMotion.stateMs) } }
 
     // Glyph and label side by side, the label wrapping to a second line
     // rather than leaving the tile, so a short tile still holds it all.
@@ -1047,7 +1064,7 @@ PanelWindow {
     property real bodyHeight: foldBody.implicitHeight
     Behavior on bodyHeight {
       enabled: fold.drop === 1
-      NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+      NumberAnimation { duration: Style.duration(SumiMotion.stateMs); easing.type: Easing.OutCubic }
     }
 
     onPartChanged: if (part !== "") shownPart = part
@@ -1276,6 +1293,127 @@ PanelWindow {
 
     HoverHandler { id: lrowHover; cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: lrow.clicked() }
+  }
+
+  // A Bluetooth device. A new one pairs on tap; a remembered one opens its
+  // actions in place: connect or disconnect, and forget.
+  component DeviceRow: Column {
+    id: drow
+    property var dev: null
+    readonly property string address: dev ? String(dev.address || "") : ""
+    readonly property bool remembered: !!dev && (dev.paired || dev.bonded || dev.trusted)
+    readonly property bool menuOpen: address !== "" && cc.openDevice === address && remembered
+    // 2 = disconnecting, 3 = connecting (BluetoothDeviceState).
+    readonly property bool busy: !!dev && (dev.pairing === true || dev.state === 2 || dev.state === 3)
+
+    width: parent ? parent.width : 0
+
+    Item {
+      width: parent.width
+      height: Style.space(38)
+
+      Rectangle {
+        anchors.fill: parent
+        radius: cc.ds.rRow
+        color: drowHover.hovered || drow.menuOpen ? cc.raised2 : "transparent"
+      }
+
+      SumiIcon {
+        id: drowGlyph
+        x: Style.space(8)
+        anchors.verticalCenter: parent.verticalCenter
+        name: "bluetooth"
+        size: 15
+        color: drow.dev && drow.dev.connected ? cc.ink : cc.ink2
+      }
+
+      Column {
+        anchors.left: drowGlyph.right
+        anchors.leftMargin: Style.space(10)
+        anchors.right: drowCheck.left
+        anchors.rightMargin: Style.space(8)
+        anchors.verticalCenter: parent.verticalCenter
+
+        Text {
+          width: parent.width
+          textFormat: Text.PlainText
+          text: drow.dev ? String(drow.dev.name || drow.dev.deviceName) : ""
+          elide: Text.ElideRight
+          color: cc.ink
+          font.family: cc.ds.fontUi
+          font.pixelSize: 13 + cc.ds.textBump
+          font.weight: drow.dev && drow.dev.connected ? Font.Medium : Font.Normal
+        }
+
+        Text {
+          width: parent.width
+          textFormat: Text.PlainText
+          text: {
+            var d = drow.dev
+            if (!d) return ""
+            if (d.pairing) return "Pairing…"
+            if (d.state === 3) return "Connecting…"
+            if (d.state === 2) return "Disconnecting…"
+            if (d.connected) return "Connected" + (d.batteryAvailable ? " · " + Math.round(d.battery * 100) + "%" : "")
+            return drow.remembered ? "Not connected" : "Tap to pair"
+          }
+          elide: Text.ElideRight
+          color: cc.ink2
+          font.family: cc.ds.fontUi
+          font.pixelSize: 11 + cc.ds.textBump
+        }
+      }
+
+      SumiIcon {
+        id: drowCheck
+        anchors.right: parent.right
+        anchors.rightMargin: Style.space(8)
+        anchors.verticalCenter: parent.verticalCenter
+        visible: !!drow.dev && drow.dev.connected === true
+        name: "check"
+        size: 14
+        color: cc.ink
+      }
+
+      HoverHandler { id: drowHover; cursorShape: Qt.PointingHandCursor }
+      TapHandler {
+        onTapped: {
+          if (!drow.dev || drow.busy) return
+          if (drow.remembered) {
+            cc.openDevice = drow.menuOpen ? "" : drow.address
+            return
+          }
+          cc.sys.pairDevice(drow.dev)
+        }
+      }
+    }
+
+    // Remembered: what can be done with it.
+    Row {
+      visible: drow.menuOpen
+      x: Style.space(33)
+      height: Style.space(34)
+      spacing: Style.space(6)
+
+      TextButton {
+        anchors.verticalCenter: parent.verticalCenter
+        visible: !!drow.dev && !drow.dev.connected
+        label: "Connect"
+        primary: true
+        onClicked: { cc.openDevice = ""; cc.sys.connectDevice(drow.dev) }
+      }
+      TextButton {
+        anchors.verticalCenter: parent.verticalCenter
+        visible: !!drow.dev && drow.dev.connected === true
+        label: "Disconnect"
+        onClicked: { cc.openDevice = ""; cc.sys.disconnectDevice(drow.dev) }
+      }
+      TextButton {
+        anchors.verticalCenter: parent.verticalCenter
+        label: "Forget"
+        onClicked: { cc.openDevice = ""; cc.sys.forgetDevice(drow.dev) }
+      }
+    }
   }
 
   // A Wi-Fi network. A secured one you haven't joined opens a password
@@ -1534,7 +1672,7 @@ PanelWindow {
       size: 12
       color: cc.ink3
       rotation: srow.expanded ? 90 : 0
-      Behavior on rotation { NumberAnimation { duration: 140 } }
+      Behavior on rotation { NumberAnimation { duration: Style.duration(SumiMotion.stateMs) } }
     }
 
     HoverHandler { id: srowHover; cursorShape: Qt.PointingHandCursor }
@@ -1680,7 +1818,7 @@ PanelWindow {
           height: parent.height
           radius: cc.ds.rRow
           color: on ? cc.ds.on : "transparent"
-          Behavior on color { ColorAnimation { duration: 140 } }
+          Behavior on color { ColorAnimation { duration: Style.duration(SumiMotion.stateMs) } }
 
           Text {
             anchors.centerIn: parent
@@ -1818,7 +1956,7 @@ PanelWindow {
       height: Style.space(22)
       radius: cc.ds.rRow
       color: Qt.rgba(cc.ink.r, cc.ink.g, cc.ink.b, moreHover.hovered ? 0.06 : 0)
-      Behavior on color { ColorAnimation { duration: 120 } }
+      Behavior on color { ColorAnimation { duration: Style.duration(SumiMotion.hoverMs) } }
 
       SumiIcon {
         anchors.right: parent.right
@@ -1828,7 +1966,7 @@ PanelWindow {
         size: 12
         color: moreHover.hovered || slider.expanded ? cc.ink2 : cc.ink3
         rotation: slider.expanded ? 90 : 0
-        Behavior on rotation { NumberAnimation { duration: 140 } }
+        Behavior on rotation { NumberAnimation { duration: Style.duration(SumiMotion.stateMs) } }
       }
 
       HoverHandler { id: moreHover; cursorShape: Qt.PointingHandCursor }

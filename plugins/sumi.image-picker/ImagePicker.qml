@@ -17,6 +17,7 @@ Item {
   property string omarchyPath: Quickshell.env("OMARCHY_PATH")
   property string stateHome: Quickshell.env("HOME") + "/.local/state"
   property string userThemesPath: Quickshell.env("HOME") + "/.config/omarchy/themes"
+  property string userBackgroundsPath: Quickshell.env("HOME") + "/.config/omarchy/backgrounds"
   property string imageDirs: Quickshell.env("OMARCHY_IMAGE_SELECTOR_DIRS") || Quickshell.env("OMARCHY_IMAGE_SELECTOR_DIR") || Quickshell.env("OMARCHY_STOCK_BACKGROUNDS_DIR") || (stateHome + "/omarchy/current/theme/backgrounds")
   property string imageRows: ""
   property string loadedImageRows: ""
@@ -46,6 +47,7 @@ Item {
   property bool stockThemesKnown: false
   property bool awaitingDeleteRefresh: false
   property string pendingDeleteTheme: ""
+  property string pendingDeleteBackground: ""
   property string deleteSelectionPath: ""
   property bool deleteConfirmOpen: false
   // Sumi: ink on paper, hairlines, square-ish frames. Neighbours are washed
@@ -71,7 +73,7 @@ Item {
   readonly property int previewRadius: Math.max(1, Math.min(16, Math.ceil((panel.width - expandedWidth) / (2 * (sliceWidth + sliceSpacing))) + 1))
   onPreviewRadiusChanged: updateVisibleItems()
 
-  onOpenedChanged: if (!opened) { layoutSettled = false; renderedFrames = 0; deleteConfirmOpen = false; pendingDeleteTheme = ""; deleteSelectionPath = ""; awaitingDeleteRefresh = false }
+  onOpenedChanged: if (!opened) { layoutSettled = false; renderedFrames = 0; deleteConfirmOpen = false; pendingDeleteTheme = ""; pendingDeleteBackground = ""; deleteSelectionPath = ""; awaitingDeleteRefresh = false }
 
   PreviewHold {
     id: previewHold
@@ -202,6 +204,7 @@ Item {
 
   function applySelected() {
     if (themeMode && (deleteThemeProc.running || awaitingDeleteRefresh)) return
+    if (deleteBackgroundProc.running) return
     var path = currentPath()
 
     if (themeMode) {
@@ -276,6 +279,7 @@ Item {
   function openSelector(nextImageDirs, nextImageRows, nextSelectedImage, nextSelectionFile, nextDoneFile, nextShowLabels, nextFilterable) {
     deleteConfirmOpen = false
     pendingDeleteTheme = ""
+    pendingDeleteBackground = ""
     deleteSelectionPath = ""
     awaitingDeleteRefresh = false
     if (requestActive && doneFile && doneFile !== nextDoneFile)
@@ -440,6 +444,73 @@ Item {
   function cancelDeleteTheme() {
     deleteConfirmOpen = false
     pendingDeleteTheme = ""
+    pendingDeleteBackground = ""
+  }
+
+  function canDeleteSelectedBackground() {
+    return !themeMode && !deleteBackgroundProc.running && ImagePickerModel.canDeleteBackground(currentPath(), userBackgroundsPath)
+  }
+
+  function canDeleteSelected() {
+    return themeMode ? canDeleteSelectedTheme() : canDeleteSelectedBackground()
+  }
+
+  function requestDeleteSelected() {
+    if (themeMode) {
+      requestDeleteSelectedTheme()
+      return
+    }
+    if (!canDeleteSelectedBackground()) return
+    pendingDeleteBackground = currentPath()
+    deleteConfirm.selectedIndex = 1
+    deleteConfirmOpen = true
+  }
+
+  function confirmDelete() {
+    if (themeMode) confirmDeleteTheme()
+    else confirmDeleteBackground()
+  }
+
+  // The file goes to the Trash, so a slip can be undone. Deleting the
+  // background in use first switches to the neighbour selection will land
+  // on, so the desktop never points at a missing file.
+  function confirmDeleteBackground() {
+    var path = pendingDeleteBackground
+    deleteConfirmOpen = false
+    pendingDeleteBackground = ""
+    if (!path || deleteBackgroundProc.running) return
+
+    var replacement = ImagePickerModel.replacementSelectionPath(imageArray, selectedIndex, filterText)
+    var wasCurrent = path === currentImage
+    deleteBackgroundProc.path = path
+    deleteBackgroundProc.replacement = replacement
+    deleteBackgroundProc.wasCurrent = wasCurrent
+    deleteBackgroundProc.command = ["bash", "-c",
+      "set -e\n"
+      + "if [[ -n $3 && -n $2 ]]; then omarchy-theme-bg-set \"$2\"; fi\n"
+      + "gio trash -- \"$1\" 2>/dev/null || rm -f -- \"$1\"\n"
+      + "if [[ -n $3 && -z $2 ]]; then omarchy-theme-bg-next; fi\n",
+      "_", path, replacement, wasCurrent ? "1" : ""]
+    deleteBackgroundProc.running = true
+  }
+
+  function finishDeleteBackground(exitCode) {
+    var path = deleteBackgroundProc.path
+    if (exitCode !== 0) {
+      Util.execArgv(["omarchy-notification-send", "Couldn't delete " + labelForPath(path), "-t", "3000"])
+      return
+    }
+
+    if (deleteBackgroundProc.wasCurrent) currentImage = deleteBackgroundProc.replacement
+    var rows = ImagePickerModel.removeRow(loadedImageRows, path)
+    if (!rows) {
+      cancel()
+      return
+    }
+    // Stay where the deleted card was rather than jumping back to the start.
+    selectedImage = deleteBackgroundProc.replacement || currentImage
+    imageRows = rows
+    loadRows(rows, false)
   }
 
   // Removal itself is omarchy-theme-remove's job (including its guards and
@@ -522,6 +593,14 @@ Item {
     // Until this lands, stockThemeNames is empty and an override would look
     // deletable: deletion stays disabled unless the listing succeeded.
     onExited: function(exitCode) { if (exitCode === 0) root.stockThemesKnown = true }
+  }
+
+  Process {
+    id: deleteBackgroundProc
+    property string path: ""
+    property string replacement: ""
+    property bool wasCurrent: false
+    onExited: function(exitCode) { root.finishDeleteBackground(exitCode) }
   }
 
   Process {
@@ -653,6 +732,7 @@ Item {
   Sumi.ParkedOverlayWindow {
     id: panel
     shown: root.opened
+    onDismissRequested: root.cancel()
     // The picker fades its own card in once the previews settle.
     animateReveal: false
     shownKeyboardFocus: root.imagesLoaded ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
@@ -774,7 +854,7 @@ Item {
               root.applySelected()
               event.accepted = true
             } else if (event.key === Qt.Key_Delete && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
-              root.requestDeleteSelectedTheme()
+              root.requestDeleteSelected()
               event.accepted = true
             } else if (root.filterable && Util.editsFilter(event, root.filterText)) {
               root.updateFilter(Util.editedFilter(event, root.filterText))
@@ -1035,7 +1115,7 @@ Item {
               model: {
                 var hints = [["← →", "Browse"], ["↵", "Apply"]]
                 if (root.filterable) hints.push(["Type", "Filter"])
-                if (root.canDeleteSelectedTheme()) hints.push(["Del", "Remove"])
+                if (root.canDeleteSelected()) hints.push(["Del", "Remove"])
                 hints.push(["Esc", root.filterText ? "Clear" : "Close"])
                 return hints
               }
@@ -1072,12 +1152,13 @@ Item {
       anchors.fill: parent
       opened: root.deleteConfirmOpen
       z: 10
-      message: Commons.I18n.t("imagePicker.deleteTheme").arg(root.pendingDeleteTheme ? root.labelForPath(root.pendingDeleteTheme) : "")
+      message: Commons.I18n.t("imagePicker.deleteTheme").arg(root.pendingDeleteTheme ? root.labelForPath(root.pendingDeleteTheme)
+        : (root.pendingDeleteBackground ? root.labelForPath(root.pendingDeleteBackground) : ""))
       confirmText: Commons.I18n.t("common.delete")
       background: root.dimColor
       foreground: root.foreground
       onCanceled: root.cancelDeleteTheme()
-      onConfirmed: root.confirmDeleteTheme()
+      onConfirmed: root.confirmDelete()
     }
   }
 }

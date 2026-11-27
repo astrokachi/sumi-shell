@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import "SumiMotion.js" as SumiMotion
 
 // Controls: switches for things that stay on or off, then one-shot actions.
 // Restart and Shut Down ask once more before they go.
@@ -35,7 +36,7 @@ Flickable {
           height: Style.space(52)
           radius: Style.space(12)
           color: tileHover.hovered ? Qt.rgba(page.ctl.ink.r, page.ctl.ink.g, page.ctl.ink.b, 0.1) : page.ctl.wash
-          Behavior on color { ColorAnimation { duration: 120 } }
+          Behavior on color { ColorAnimation { duration: Style.duration(SumiMotion.hoverMs) } }
 
           Rectangle {
             id: badge
@@ -46,7 +47,7 @@ Flickable {
             height: width
             radius: width / 2
             color: tile.modelData.on ? page.ctl.ink : Qt.rgba(page.ctl.ink.r, page.ctl.ink.g, page.ctl.ink.b, 0.12)
-            Behavior on color { ColorAnimation { duration: 160 } }
+            Behavior on color { ColorAnimation { duration: Style.duration(SumiMotion.stateMs) } }
 
             CtlGlyph {
               anchors.centerIn: parent
@@ -106,7 +107,7 @@ Flickable {
           radius: Style.space(12)
           color: asking ? page.ctl.ink
             : actionHover.hovered ? Qt.rgba(page.ctl.ink.r, page.ctl.ink.g, page.ctl.ink.b, 0.1) : page.ctl.wash
-          Behavior on color { ColorAnimation { duration: 120 } }
+          Behavior on color { ColorAnimation { duration: Style.duration(SumiMotion.hoverMs) } }
 
           Column {
             anchors.centerIn: parent

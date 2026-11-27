@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import qs.Commons
+import "SumiMotion.js" as SumiMotion
 
 // The workspace tracker, in one of three styles (bar.notch.workspaceStyle):
 // dots, where the one on screen stretches into a capsule; numbers; or pills,
@@ -88,8 +89,8 @@ Item {
           color: root.ink
           opacity: dot.strength
 
-          Behavior on width { SpringAnimation { spring: 5; damping: 0.42; epsilon: 0.2 } }
-          Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+          Behavior on width { NumberAnimation { duration: Style.duration(SumiMotion.stateMs); easing.type: Easing.OutCubic } }
+          Behavior on opacity { NumberAnimation { duration: Style.duration(SumiMotion.stateMs); easing.type: Easing.OutCubic } }
         }
 
         // Pills: the active one filled.
@@ -101,7 +102,7 @@ Item {
           radius: Style.space(6)
           color: root.ink
           opacity: dot.active ? 1 : hover.hovered ? 0.12 : 0
-          Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+          Behavior on opacity { NumberAnimation { duration: Style.duration(SumiMotion.stateMs); easing.type: Easing.OutCubic } }
         }
 
         // Numbers, for numbers and pills.
@@ -117,7 +118,7 @@ Item {
           font.pixelSize: Style.space(12) + root.host.ds.textBump
           font.weight: Font.Medium
           font.features: { "tnum": 1 }
-          Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+          Behavior on opacity { NumberAnimation { duration: Style.duration(SumiMotion.stateMs); easing.type: Easing.OutCubic } }
         }
 
         HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }

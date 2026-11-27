@@ -27,6 +27,27 @@ function canDeleteTheme(name, extraNames, stockNames) {
   return !Array.isArray(stockNames) || stockNames.indexOf(name) === -1
 }
 
+// Only backgrounds the user added (~/.config/omarchy/backgrounds/<theme>/)
+// can be deleted. A theme's own backgrounds are copied into the state
+// directory on every theme set, so deleting one there would not stick.
+function canDeleteBackground(path, userBackgroundsRoot) {
+  var file = String(path || "")
+  var root = String(userBackgroundsRoot || "").replace(/\/+$/, "")
+  if (!file || !root) return false
+  return file.indexOf(root + "/") === 0 && file.indexOf("/../") === -1
+}
+
+// The picker's rows without the one for `path`.
+function removeRow(rows, path) {
+  var kept = []
+  var lines = String(rows || "").split("\n")
+  for (var i = 0; i < lines.length; i++) {
+    if (!lines[i] || lines[i].split("\t")[0] === path) continue
+    kept.push(lines[i])
+  }
+  return kept.join("\n")
+}
+
 // Where selection lands when the selected image goes away: the previous
 // match in list order, or the next one when the first match is deleted.
 function replacementSelectionPath(images, selectedIndex, filterText) {
@@ -162,6 +183,8 @@ if (typeof module !== "undefined") {
     labelForPath: labelForPath,
     parseThemeNames: parseThemeNames,
     canDeleteTheme: canDeleteTheme,
+    canDeleteBackground: canDeleteBackground,
+    removeRow: removeRow,
     replacementSelectionPath: replacementSelectionPath,
     loadRows: loadRows,
     itemMatches: itemMatches,

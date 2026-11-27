@@ -63,9 +63,12 @@ hl.layer_rule({
 -- so their slight translucency reads as glass rather than see-through. The
 -- Sumi surfaces stay mapped while closed (they open instantly that way) but
 -- shrink to one pixel, so this rule costs nothing while they're hidden.
+-- Not the island cards (control center, launcher, calendar, tray on the
+-- sumi-* layers): they are opaque, so all the blur ever reached was their
+-- soft shadow, which it smeared into a grey halo over the bar.
 hl.layer_rule({
 	match = {
-		namespace = "^(omarchy-menu|omarchy-notifications|omarchy-osd|omarchy-polkit|omarchy-clipboard|omarchy-emojis|omarchy-reminders|omarchy-dock-apps|omarchy-image-selector|sumi-cc|sumi-control)$",
+		namespace = "^(omarchy-menu|omarchy-notifications|omarchy-osd|omarchy-polkit|omarchy-clipboard|omarchy-emojis|omarchy-reminders|omarchy-dock-apps|omarchy-image-selector)$",
 	},
 	blur = true,
 	ignore_alpha = 0.3,
@@ -75,7 +78,7 @@ hl.layer_rule({
 -- and the parked ones grow from one pixel when they open: Hyprland animating
 -- that resize too made them start from the screen's corner.
 hl.layer_rule({
-	match = { namespace = "^(sumi-cc|sumi-control)$" },
+	match = { namespace = "^(sumi-cc|sumi-control|sumi-calendar)$" },
 	no_anim = true,
 	animation = "none",
 })
@@ -93,9 +96,12 @@ for _, panel in ipairs({
 	{ keys = "SUPER + CTRL + D", name = "Display", part = "display" },
 	{ keys = "SUPER + CTRL + W", name = "Network", part = "wifi" },
 	{ keys = "SUPER + CTRL + P", name = "Power", part = "battery" },
-	{ keys = "SUPER + CTRL + ALT + D", name = "Calendar", part = "clocks" },
 	{ keys = "SUPER + CTRL + ALT + E", name = "World clock", part = "clocks" },
 }) do
 	hl.unbind(panel.keys)
 	o.bind(panel.keys, panel.name, "omarchy-shell sumi.notch controlCenterAt " .. panel.part)
 end
+
+-- The calendar drops under the time, as a click on the time does.
+hl.unbind("SUPER + CTRL + ALT + D")
+o.bind("SUPER + CTRL + ALT + D", "Calendar", "omarchy-shell sumi.notch calendar")

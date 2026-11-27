@@ -5,7 +5,7 @@ a menu bar with a notch and a dock, a control center, a launcher, a cascading
 command menu, and restyled notifications, OSD, lock screen and theme picker,
 all in the Sumi design (墨: Inter, Zen Kaku Gothic New, hairlines, line icons).
 
-Built and tested on Omarchy 4.5.0rc1 with Hyprland 0.56.2 and its Lua config.
+Built and tested on Omarchy 4.6.0rc1 with Hyprland 0.57.2 and its Lua config.
 
 ## Install
 
@@ -100,6 +100,10 @@ The repo is the source of truth. On the machine you edit from, install with
   slightly springy in, critically damped and quicker out. Never assign a
   bound property from code (`target = …` on a spring whose target is bound):
   in QML that silently removes the binding.
+- **Scale the card, not the whole layer, and grow it from its trigger.** Use
+  `SumiMotion.originX` to map the bar item that opened an overlay into the
+  card's coordinates. A keybinding has no trigger; leave the origin centred
+  rather than guessing one.
 - **Fill a `ListModel` with one `append(array)`.** Appending row by row re-runs
   every binding on its count for each row.
 - **Keep `pgrep`/`pkill` off keypress paths.** Scanning `/proc` costs about

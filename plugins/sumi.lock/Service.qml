@@ -258,6 +258,12 @@ Item {
   }
 
   function armBlankTimer() {
+    // idle.blank <= 0 keeps the lock screen lit until sleep.
+    if (root.blankSeconds <= 0) {
+      idleBlankTimer.stop()
+      return
+    }
+    idleBlankTimer.interval = root.blankSeconds * 1000
     idleBlankTimer.armedAt = Date.now()
     idleBlankTimer.restart()
   }
@@ -830,7 +836,8 @@ Item {
 
   Timer {
     id: idleBlankTimer
-    interval: 5000
+    // Set from idle.blank in armBlankTimer().
+    interval: 60000
     repeat: false
     property double armedAt: 0
     onTriggered: {
@@ -933,6 +940,68 @@ Item {
     refreshBackground()
     refreshFingerprintStatus()
     checkStrandedLock()
+  }
+
+  // ---- sleep while locked ------------------------------------------------------
+  // A locked machine left untouched goes to sleep, as on other systems.
+  // idle.sleep in shell.json: seconds of no input on the lock screen before
+  // suspending (default 600; 0 turns it off). Wayland idle inhibitors are
+  // ignored: behind the lock nobody is watching, and a muted autoplay video
+  // in a browser tab would otherwise keep the machine up forever. logind
+  // sleep inhibitors (updates, `systemd-inhibit`) still block the suspend,
+  // and Omarchy's "sleep disabled" settings are obeyed.
+  readonly property int defaultSleepSeconds: 600
+  // The shell hands plugins its idle settings only when they are cloned from
+  // omarchy.idle, so read shell.json directly (and follow edits to it).
+  property var sleepSetting: undefined
+  // idle.blank: seconds of no input on the lock screen before the displays
+  // turn off (default 60; 0 keeps them on).
+  readonly property int defaultBlankSeconds: 60
+  property var blankSetting: undefined
+  readonly property int blankSeconds: {
+    var v = blankSetting !== undefined && blankSetting !== null ? Number(blankSetting) : defaultBlankSeconds
+    return isFinite(v) && v > 0 ? Math.round(v) : 0
+  }
+  readonly property int sleepSeconds: {
+    var v = sleepSetting !== undefined && sleepSetting !== null ? Number(sleepSetting) : defaultSleepSeconds
+    return isFinite(v) && v > 0 ? Math.round(v) : 0
+  }
+
+  FileView {
+    id: sleepConfigFile
+    path: root.home + "/.config/omarchy/shell.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: {
+      try {
+        var config = JSON.parse(text())
+        root.sleepSetting = config && config.idle ? config.idle.sleep : undefined
+        root.blankSetting = config && config.idle ? config.idle.blank : undefined
+      } catch (e) {
+        // Mid-write or malformed: keep the last good value.
+      }
+    }
+  }
+
+  IdleMonitor {
+    id: lockedSleepMonitor
+    enabled: root.locked && root.sleepSeconds > 0
+    timeout: Math.max(30, root.sleepSeconds)
+    respectInhibitors: false
+    onEnabledChanged: if (enabled) root.logEvent("sleep-armed: " + root.sleepSeconds + "s")
+    onIsIdleChanged: {
+      if (!isIdle || !enabled) return
+      if (!root.currentlyLocked() || root.authenticatingPassword) return
+      root.logEvent("sleep-requested: idle " + root.sleepSeconds + "s while locked")
+      if (!lockedSleepProcess.running) lockedSleepProcess.running = true
+    }
+  }
+
+  Process {
+    id: lockedSleepProcess
+    command: ["bash", "-lc", "omarchy-sleep-disabled && exit 0; omarchy-toggle-enabled suspend-off && exit 0; systemctl suspend"]
+    onExited: function(exitCode) { root.logEvent("sleep-exit: " + exitCode) }
   }
 
   ShellIpc {

@@ -28,6 +28,10 @@ Item {
     try { payload = JSON.parse(payloadJson || "{}") } catch (e) { payload = ({}) }
 
     if (payload.fontFamily) root.fontFamily = payload.fontFamily
+    // Where it was opened from: a bar glyph passes its position; a keybinding
+    // passes nothing and the menu unfolds from its own top edge.
+    var from = payload.from
+    root.triggerX = from && isFinite(Number(from.x)) ? Number(from.x) : -1
 
     if (payload.mode === "select" || payload.mode === "input") {
       root.openDmenu(payload)
@@ -86,6 +90,33 @@ Item {
   property bool defaultMenuSettled: false
   property bool userMenuSettled: false
   property bool opened: false
+  // The x of the bar glyph this menu was opened from, or -1 for a keybinding.
+  // Kept after closing, so the menu goes back where it came from.
+  property real triggerX: -1
+
+  // Depth has a direction: going a level in, the new rows arrive from the
+  // trailing side; coming back out, from the leading side. Spatial, so on a
+  // spring that picks up mid-move when keys step through levels quickly. Only
+  // while the card is already up: the levels an open passes through don't count.
+  readonly property int menuDepth: navStack.length
+  property int shownDepth: 0
+  Sumi.SumiTokens { id: motion }
+  Sumi.SumiSpring {
+    id: depthSpring
+    animated: Style.duration(1) > 0
+    response: 0.3
+    dampingRatio: 1
+  }
+  readonly property real depthOffset: depthSpring.value
+  readonly property real depthFade: 1 - 0.75 * Math.min(1, Math.abs(depthSpring.value) / Math.max(1, Style.space(motion.depthShift)))
+  onMenuDepthChanged: {
+    var was = shownDepth
+    shownDepth = menuDepth
+    if (!opened || panel.reveal < 0.5 || menuDepth === was) return
+    var dir = (menuDepth > was ? 1 : -1) * (Commons.I18n.rightToLeft ? -1 : 1)
+    depthSpring.snap(dir * Style.space(motion.depthShift))
+    depthSpring.target = 0
+  }
   property string mode: "menu"
   readonly property bool dmenuActive: mode === "select" || mode === "input"
   property string dmenuPrompt: ""
@@ -1585,9 +1616,19 @@ Item {
   }
   Sumi.ParkedOverlayWindow {
     id: panel
-    // The dropdown settles in from the bar's mark; a picker dialog from its middle.
-    revealOrigin: root.dropdown ? Item.Top : Item.Center
+    // The dropdown unfolds from the top edge of its card, at the glyph that
+    // opened it (held within the card, so a menu opened from the far corner
+    // grows from its own corner rather than swinging across the screen), or
+    // its middle for a keybinding. A picker dialog has nothing to point at and
+    // grows from the middle of the screen, where it sits.
+    revealOrigin: Item.Center
+    revealFrom: root.dropdown
+      ? Qt.point(root.triggerX >= 0 ? Math.max(card.x, Math.min(card.x + card.width, root.triggerX))
+                                    : card.x + card.width / 2,
+                 card.y)
+      : null
     shown: root.opened && root.rowsLoaded
+    onDismissRequested: root.cancel()
     WlrLayershell.namespace: "omarchy-menu"
 
     // The card opens centered exactly as always. The first search keystroke
@@ -1924,6 +1965,8 @@ Item {
         Rectangle {
           id: backRow
           width: parent.width
+          transform: Translate { x: root.depthOffset }
+          opacity: root.depthFade
           height: root.backRowHeight
           visible: root.backRowHeight > 0
           radius: root.cornerRadius
@@ -1972,6 +2015,8 @@ Item {
         Item {
           width: parent.width
           height: root.visibleRowsHeight
+          transform: Translate { x: root.depthOffset }
+          opacity: root.depthFade
 
           ListView {
             id: resultList

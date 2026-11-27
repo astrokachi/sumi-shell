@@ -17,7 +17,12 @@ BarWidget {
     onPressed: function(button) {
       if (!root.bar) return
       if (button === Qt.RightButton) root.bar.run("xdg-terminal-exec")
-      else root.bar.run("omarchy-shell shell toggle omarchy.menu '{\"menu\":\"root\"}'")
+      else {
+        // Tell the menu where it was opened from, so it unfolds from here.
+        var at = root.mapToItem(null, root.width / 2, root.height)
+        root.bar.run("omarchy-shell shell toggle omarchy.menu '{\"menu\":\"root\",\"from\":{\"x\":"
+          + Math.round(at.x) + ",\"y\":" + Math.round(at.y) + "}}'")
+      }
     }
   }
 }

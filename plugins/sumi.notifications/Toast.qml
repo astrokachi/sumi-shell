@@ -77,10 +77,14 @@ Item {
   signal actionInvoked(string identifier)
 
   readonly property bool critical: row.urgency === 2
-  readonly property color dimColor: Qt.darker(Commons.Color.notifications.text, 1.4)
-  readonly property color bodyColor: Qt.darker(Commons.Color.notifications.text, 1.15)
+  // A black card whatever the theme, so its ink is light whatever the theme:
+  // the title at full strength, the body a step down, the source tag quieter
+  // still — the reference's hierarchy, and legible on black in every theme.
+  readonly property color ink: "#f2f2f1"
+  readonly property color dimColor: Qt.rgba(ink.r, ink.g, ink.b, 0.72)
+  readonly property color bodyColor: Qt.rgba(ink.r, ink.g, ink.b, 0.84)
   readonly property color accentColor: critical ? Commons.Color.urgent
-                                               : (row.urgency === 0 ? dimColor : Commons.Color.notifications.countdown)
+                                               : (row.urgency === 0 ? dimColor : Qt.rgba(card.ink.r, card.ink.g, card.ink.b, 0.55))
   readonly property bool hasBody: String(row.body || "").length > 0
   readonly property bool redacted: Store.redacted(row)
   // Omarchy's own toasts and bare notify-send calls name no source worth a
@@ -282,10 +286,12 @@ Item {
     id: plate
     width: body.width
     height: body.height
-    radius: Style.cornerRadius
-    color: Commons.Color.notifications.background
-    borderSpec: Border.surfaceSpec("notifications", "border", Commons.Color.notifications.border,
-                                   Math.max(1, Style.space(2)))
+    // A card, as in the reference: black, no outline, a softly rounded
+    // corner. The toast already floats on its own layer, so depth comes from
+    // the blur and the wallpaper rather than a drawn shadow.
+    radius: Style.space(16)
+    color: "#0A0A0A"
+    borderSpec: Border.none()
   }
 
   // No offscreen layer, so the ticking countdown does not force a repaint.
@@ -364,7 +370,7 @@ Item {
           anchors.fill: parent
           visible: thumb.lettered
           radius: Style.cornerRadius
-          color: Style.normalFillFor(Commons.Color.notifications.text, card.accentColor, Commons.Color.urgent)
+          color: Style.normalFillFor(card.ink, card.accentColor, Commons.Color.urgent)
 
           Text {
             textFormat: Text.PlainText
@@ -383,7 +389,7 @@ Item {
           anchors.centerIn: parent
           visible: thumb.glyphed
           text: String(card.row.glyph || "")
-          color: Commons.Color.notifications.text
+          color: card.ink
           font.family: "Inter"
           font.pixelSize: (thumb.compact ? Style.font.icon : Style.font.displayLarge) * card.fontScale
         }
@@ -413,7 +419,7 @@ Item {
             maskSource: mask
             brightness: thumb.mono ? 1.0 : 0.0
             colorization: thumb.mono ? 1.0 : 0.0
-            colorizationColor: Commons.Color.notifications.text
+            colorizationColor: card.ink
           }
         }
 
@@ -452,7 +458,7 @@ Item {
                    - (titleMarks.visible ? titleMarks.width + Style.space(7) : 0)
                    - Style.space(8))
             text: card.redacted ? I18n.t("notifications.redactedSummary") : String(card.row.summary || "")
-            color: card.critical ? Commons.Color.urgent : Commons.Color.notifications.text
+            color: card.critical ? Commons.Color.urgent : card.ink
             font.family: "Inter"
             font.pixelSize: Style.font.title * card.fontScale
             font.bold: true
@@ -478,7 +484,7 @@ Item {
                 textFormat: Text.PlainText
                 required property var modelData
                 text: modelData
-                color: Commons.Color.notifications.text
+                color: card.ink
                 opacity: 0.9
                 font.family: "Inter"
                 font.pixelSize: Style.font.body * card.fontScale
@@ -496,7 +502,7 @@ Item {
             width: badgeText.implicitWidth + Style.spacing.sm * 2
             height: badgeText.implicitHeight + Style.spacing.xxs * 2
             radius: Style.cornerRadius
-            color: Style.normalFillFor(Commons.Color.notifications.text, card.accentColor,
+            color: Style.normalFillFor(card.ink, card.accentColor,
                                        Commons.Color.urgent)
 
             Text {
@@ -552,7 +558,7 @@ Item {
                   anchors.centerIn: parent
                   textFormat: Text.PlainText
                   text: "✕"
-                  color: shut.hot ? Commons.Color.notifications.text : card.dimColor
+                  color: shut.hot ? card.ink : card.dimColor
                   font.pixelSize: Math.round(Style.font.caption * 1.44 * card.fontScale)
                 }
 
@@ -607,7 +613,7 @@ Item {
             visible: !bodyBox.overflow
             textFormat: Text.RichText
             text: card.redacted ? I18n.t("notifications.redactedBody") : Markup.colourLinks(String(card.row.bodyRich || card.row.body || ""),
-                                     String(Commons.Color.notifications.countdown))
+                                     String(Qt.rgba(card.ink.r, card.ink.g, card.ink.b, 0.55)))
             color: card.bodyColor
             font.family: "Inter"
             font.pixelSize: Style.font.title * card.fontScale
