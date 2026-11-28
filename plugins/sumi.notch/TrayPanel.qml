@@ -278,13 +278,22 @@ PanelWindow {
 
   onWantedChanged: {
     if (wanted) {
+      // Reopened mid-close, the rows are still up: don't make them leave
+      // and come back.
+      if (appear <= 0) startRipple()
       latchAnchor()
       keyTarget = null
       keyboardActive = false
       Qt.callLater(function() { if (tray.wanted) card.forceActiveFocus() })
     }
   }
-  onSettledClosedChanged: if (settledClosed) { collapse(); keyTarget = null }
+  onSettledClosedChanged: {
+    if (!settledClosed) return
+    rippleAnim.stop()
+    ripple = 0
+    collapse()
+    keyTarget = null
+  }
 
   // ---- surface -----------------------------------------------------------------
 
@@ -297,6 +306,43 @@ PanelWindow {
     target: tray.wanted ? 1 : 0
   }
   readonly property bool settledClosed: !wanted && appear <= 0 && !appearSpring.moving
+
+  // Opening ripples out from the middle of the card, as the control center
+  // does: whatever sits at its centre arrives first and every row follows by
+  // how far it is from there, each nudged a little early or late by where it
+  // sits. One clock drives them all (`rippleIn`). Closing doesn't ripple: the
+  // card fades as a whole, and the clock rewinds once it is gone.
+  property real ripple: 1
+  readonly property real rippleSpread: 0.42
+  readonly property real rippleJitter: 0.1
+  NumberAnimation {
+    id: rippleAnim
+    target: tray
+    property: "ripple"
+    from: 0
+    to: 1
+    duration: Style.duration(460)
+  }
+  function startRipple() {
+    if (Style.duration(1) <= 0) { ripple = 1; return }
+    rippleAnim.restart()
+  }
+  // How far along `item` is, 0 to 1, eased out. At rest it is just 1.
+  function rippleIn(item) {
+    if (ripple >= 1 || !item) return 1
+    var c = item.mapToItem(card, item.width / 2, item.height / 2)
+    var dx = c.x - card.width / 2
+    var dy = c.y - card.height / 2
+    var reach = Math.max(1, Math.sqrt(card.width * card.width + card.height * card.height) / 2)
+    var d = Math.min(1, Math.sqrt(dx * dx + dy * dy) / reach)
+    var h = Math.sin(Math.round(c.x) * 12.9898 + Math.round(c.y) * 78.233) * 43758.5453
+    var nudge = h - Math.floor(h)
+    var wait = d * rippleSpread + nudge * rippleJitter
+    var p = (ripple - wait) / (1 - rippleSpread - rippleJitter)
+    p = Math.max(0, Math.min(1, p))
+    return 1 - Math.pow(1 - p, 3)
+  }
+  function rippleScale(item) { return 0.94 + 0.06 * rippleIn(item) }
 
   screen: bar.screen
   visible: !!bar.screen
@@ -369,17 +415,12 @@ PanelWindow {
     border.width: 1
     border.color: tray.ds.line
 
-    // Out at the right edge, the tray button is the hinge.
+    // Grows from its own centre, as the rows ripple out from there.
     transform: Scale {
-      origin.x: SumiMotion.originX(card, tray.anchorItem, card.width)
-      origin.y: 0
+      origin.x: card.width / 2
+      origin.y: card.height / 2
       xScale: tray.ds.settleFrom + (1 - tray.ds.settleFrom) * tray.appear
       yScale: xScale
-    }
-
-    Behavior on height {
-      enabled: tray.wanted
-      NumberAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic }
     }
 
     focus: tray.wanted
@@ -413,8 +454,11 @@ PanelWindow {
       width: parent.width - Style.space(12)
 
       Item {
+        id: header
         width: parent.width
         height: Style.space(30)
+        opacity: tray.rippleIn(header)
+        scale: tray.rippleScale(header)
 
         Row {
           x: Style.space(8)
@@ -445,7 +489,10 @@ PanelWindow {
 
       // Opened from a binding with nothing running.
       Text {
+        id: emptyNote
         visible: tray.items.length === 0
+        opacity: tray.rippleIn(emptyNote)
+        scale: tray.rippleScale(emptyNote)
         x: Style.space(8)
         width: parent.width - Style.space(16)
         bottomPadding: Style.space(10)
@@ -489,6 +536,8 @@ PanelWindow {
                 id: appRow
                 width: parent.width
                 height: tray.rowH
+                opacity: tray.rippleIn(appRow)
+                scale: tray.rippleScale(appRow)
 
                 Rectangle {
                   anchors.fill: parent
@@ -607,23 +656,38 @@ PanelWindow {
               }
 
               // ---- its menu, unfolded in place ------------------------------
+              // Drops open and lifts away on a spring, as the control
+              // center's folds do; a menu opened and closed in quick
+              // succession turns around smoothly.
               Item {
                 id: fold
                 width: parent.width
-                visible: height > 0
-                height: app.expanded ? menuColumn.implicitHeight + Style.space(4) : 0
+                visible: height > 0.5
+                readonly property real drop: dropSpring.value
+                // Eased, so moving into a submenu resizes smoothly.
+                property real bodyHeight: menuColumn.implicitHeight + Style.space(4)
+                Behavior on bodyHeight {
+                  enabled: fold.drop === 1
+                  NumberAnimation { duration: Style.duration(SumiMotion.stateMs); easing.type: Easing.OutCubic }
+                }
+                height: Math.max(0, fold.drop) * bodyHeight
                 clip: true
-                Behavior on height {
-                  enabled: tray.wanted
-                  NumberAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic }
+
+                SumiSpring {
+                  id: dropSpring
+                  animated: Style.duration(1) > 0 && tray.wanted
+                  response: app.expanded ? 0.36 : tray.ds.closeResponse
+                  dampingRatio: app.expanded ? 0.8 : tray.ds.closeDamping
+                  target: app.expanded ? 1 : 0
                 }
 
                 Column {
                   id: menuColumn
                   y: Style.space(2)
                   width: parent.width
-                  opacity: app.expanded ? 1 : 0
-                  Behavior on opacity { NumberAnimation { duration: Style.duration(app.expanded ? 160 : 100) } }
+                  opacity: Math.max(0, Math.min(1, fold.drop))
+                  scale: 0.97 + 0.03 * Math.max(0, Math.min(1, fold.drop))
+                  transformOrigin: Item.Top
 
                   // The way out of a submenu, naming where it is.
                   EntryRow {

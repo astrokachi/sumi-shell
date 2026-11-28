@@ -71,11 +71,11 @@ hl.layer_rule({
 	ignore_alpha = 0.3,
 })
 
--- Sumi's control center, launcher and notch controls draw their own spring,
+-- Sumi's control center, launcher, calendar, tray and notch controls draw their own spring,
 -- and the parked ones grow from one pixel when they open: Hyprland animating
 -- that resize too made them start from the screen's corner.
 hl.layer_rule({
-	match = { namespace = "^(sumi-cc|sumi-control|sumi-calendar)$" },
+	match = { namespace = "^(sumi-cc|sumi-control|sumi-calendar|sumi-tray)$" },
 	no_anim = true,
 	animation = "none",
 })
