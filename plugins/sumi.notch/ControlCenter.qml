@@ -82,6 +82,9 @@ PanelWindow {
 
   onWantedChanged: {
     if (wanted) {
+      // Reopened mid-close, the rows are still up: don't make them leave
+      // and come back.
+      if (appear <= 0) startRipple()
       host.resolveServices()
       refreshAfterOpen.restart()
       takePart()
@@ -101,11 +104,56 @@ PanelWindow {
     target: cc.wanted ? 1 : 0
   }
 
+  // Opening ripples out from the middle of the card: whatever sits at its
+  // centre arrives first and everything else follows by how far it is from
+  // there, the way macOS brings in its Control Center. It goes control by
+  // control, not row by row: every tile, switch and button takes its own turn,
+  // and each is nudged a little early or late by where it sits, so no two
+  // arrive quite together. One clock drives them all (`rippleIn`). Closing
+  // doesn't ripple: the card fades as a whole, and the clock rewinds once it
+  // is gone.
+  property real ripple: 1
+  // Share of the clock spent waiting on distance, and on the per-control nudge.
+  readonly property real rippleSpread: 0.42
+  readonly property real rippleJitter: 0.1
+  NumberAnimation {
+    id: rippleAnim
+    target: cc
+    property: "ripple"
+    from: 0
+    to: 1
+    duration: Style.duration(460)
+  }
+  function startRipple() {
+    if (Style.duration(1) <= 0) { ripple = 1; return }
+    rippleAnim.restart()
+  }
+  // How far along `item` is, 0 to 1, eased out. At rest it is just 1, so the
+  // controls cost nothing once the card is up.
+  function rippleIn(item) {
+    if (ripple >= 1 || !item) return 1
+    var c = item.mapToItem(panel, item.width / 2, item.height / 2)
+    var dx = c.x - panel.width / 2
+    var dy = c.y - panel.height / 2
+    var reach = Math.max(1, Math.sqrt(panel.width * panel.width + panel.height * panel.height) / 2)
+    var d = Math.min(1, Math.sqrt(dx * dx + dy * dy) / reach)
+    // A fixed nudge from the control's place, the same on every open.
+    var h = Math.sin(Math.round(c.x) * 12.9898 + Math.round(c.y) * 78.233) * 43758.5453
+    var nudge = h - Math.floor(h)
+    var wait = d * rippleSpread + nudge * rippleJitter
+    var p = (ripple - wait) / (1 - rippleSpread - rippleJitter)
+    p = Math.max(0, Math.min(1, p))
+    return 1 - Math.pow(1 - p, 3)
+  }
+  function rippleScale(item) { return 0.94 + 0.06 * rippleIn(item) }
+
   // Fully faded out: only now put the open part away, so the panel leaves
   // showing what it showed rather than snapping shut mid-fade.
   readonly property bool settledClosed: !wanted && appear <= 0 && !appearSpring.moving
   onSettledClosedChanged: {
     if (!settledClosed) return
+    rippleAnim.stop()
+    ripple = 0
     open = ""
     if (sys.discovering) sys.setDiscovering(false)
   }
@@ -167,10 +215,10 @@ PanelWindow {
     height: Math.min(body.implicitHeight + Style.space(24), cc.height - y - Style.space(12))
     radius: cc.ds.rIsland
     color: "transparent"
-    // Grows from the status glyphs that opened it, not its own centre.
+    // Grows from its own centre, as the rows ripple out from there.
     transform: Scale {
-      origin.x: SumiMotion.originX(panel, cc.anchorItem, panel.width / 2)
-      origin.y: 0
+      origin.x: panel.width / 2
+      origin.y: panel.height / 2
       xScale: cc.ds.settleFrom + (1 - cc.ds.settleFrom) * cc.appear
       yScale: xScale
     }
@@ -641,7 +689,10 @@ PanelWindow {
         // ---- now playing ----------------------------------------------------------
         // Only shown while some player is up; with none, the card is left out entirely.
         Rectangle {
+          id: mediaCard
           visible: !!cc.sys.player
+          opacity: cc.rippleIn(mediaCard)
+          scale: cc.rippleScale(mediaCard)
           width: body.width
           height: Style.space(60)
           radius: cc.ds.rTile
@@ -665,6 +716,8 @@ PanelWindow {
 
           ClippingRectangle {
             id: art
+            opacity: cc.rippleIn(art)
+            scale: cc.rippleScale(art)
             x: Style.space(12)
             anchors.verticalCenter: parent.verticalCenter
             width: Style.space(40)
@@ -691,6 +744,9 @@ PanelWindow {
           }
 
           Column {
+            id: mediaText
+            opacity: cc.rippleIn(mediaText)
+            scale: cc.rippleScale(mediaText)
             anchors.left: art.right
             anchors.leftMargin: Style.space(12)
             anchors.right: transport.left
@@ -789,6 +845,8 @@ PanelWindow {
 
               Row {
                 id: batteryRow
+                opacity: cc.rippleIn(batteryRow)
+                scale: cc.rippleScale(batteryRow)
                 x: Style.space(6) + batteryFold.grow * Style.space(4)
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Style.space(8)
@@ -911,6 +969,8 @@ PanelWindow {
   // A connection row: the badge switches it, the rest of the row opens it.
   component ConnectionRow: Item {
     id: crow
+    opacity: cc.rippleIn(crow)
+    scale: cc.rippleScale(crow)
     property string glyph: ""
     property string label: ""
     property string value: ""
@@ -998,6 +1058,8 @@ PanelWindow {
 
   component QuickTile: Rectangle {
     id: tile
+    opacity: cc.rippleIn(tile)
+    scale: cc.rippleScale(tile)
     property string glyph: ""
     property string label: ""
     property bool on: false
@@ -1047,6 +1109,8 @@ PanelWindow {
   // The open part stays drawn while it folds away, so it doesn't blink out.
   component Fold: Rectangle {
     id: fold
+    opacity: cc.rippleIn(fold)
+    scale: cc.rippleScale(fold)
     property string part: ""
     readonly property bool open: part !== ""
     property string shownPart: ""
@@ -1614,6 +1678,8 @@ PanelWindow {
   // A group's one-line summary, opening to its detail.
   component SummaryRow: Rectangle {
     id: srow
+    opacity: cc.rippleIn(srow)
+    scale: cc.rippleScale(srow)
     property string glyph: ""
     property string title: ""
     property string summary: ""
@@ -1906,6 +1972,8 @@ PanelWindow {
 
   component SliderTile: Rectangle {
     id: slider
+    opacity: cc.rippleIn(slider)
+    scale: cc.rippleScale(slider)
     property string label: ""
     property string detail: ""
     property string glyph: ""
@@ -2036,6 +2104,8 @@ PanelWindow {
 
   component IconButton: Item {
     id: button
+    opacity: cc.rippleIn(button)
+    scale: cc.rippleScale(button)
     property string glyph: ""
     property real size: 15
     property color tint: cc.ink

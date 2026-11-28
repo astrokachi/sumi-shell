@@ -6,6 +6,14 @@ about speed, the measurement before and after. Newest first. Add new work under
 
 ## Unreleased
 
+### Motion
+
+- **The control center ripples open.** Its controls arrive outward from the
+  middle of the card, each tile, switch and button on its own turn and
+  nudged a little early or late by where it sits, on one shared clock
+  (460 ms). The card now scales from its centre to match. Closing fades the
+  card as a whole; reopening mid-close doesn't replay the ripple.
+
 ## 0.2.0 (2026-11-27)
 
 ### Motion
