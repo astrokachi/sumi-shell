@@ -213,8 +213,11 @@ PanelWindow {
     y: cc.host.barSize + Style.space(8)
     width: Style.space(340)
     height: Math.min(body.implicitHeight + Style.space(24), cc.height - y - Style.space(12))
-    radius: cc.ds.rIsland
-    color: "transparent"
+    // The bar's colour (solid, glass or clear, as the bar is set).
+    radius: cc.ds.rPanel
+    color: cc.host.panelBackground
+    border.width: 1
+    border.color: cc.ds.line
     // Grows from its own centre, as the rows ripple out from there.
     transform: Scale {
       origin.x: panel.width / 2
@@ -223,19 +226,11 @@ PanelWindow {
       yScale: xScale
     }
 
-    SumiIsland {
-      anchors.fill: parent
-      radius: cc.ds.rIsland
-      color: cc.ds.island
-      shadowAbove: false
-      strength: cc.appear
-    }
-
     // The rows sit in a card clipped to its corners, so nothing spills past
     // the curve.
     Rectangle {
       anchors.fill: parent
-      radius: cc.ds.rIsland
+      radius: cc.ds.rPanel
       color: "transparent"
       clip: true
 

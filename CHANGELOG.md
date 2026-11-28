@@ -14,6 +14,19 @@ about speed, the measurement before and after. Newest first. Add new work under
   (460 ms). The card now scales from its centre to match. Closing fades the
   card as a whole; reopening mid-close doesn't replay the ripple.
 
+### Panels
+
+- **Cards follow the bar again.** The launcher, control center, calendar and
+  tray are panels in the bar's colour once more (solid, or glass when the bar
+  is glassy or clear) with a hairline edge and Hyprland's blur behind them,
+  instead of opaque black islands. 14 px corners, as before the islands.
+- **The launcher is back up the screen,** centred 15% of the way down, rather
+  than hanging off the bar. Its rows are clipped to its rounded corners: a
+  square clip let the footer's fill show past the curve.
+- **The calendar and tray stand clear of the bar,** 8 px below it like the
+  control center, with all four corners rounded, rather than squared off to
+  join the pill.
+
 ## 0.2.0 (2026-11-27)
 
 ### Motion

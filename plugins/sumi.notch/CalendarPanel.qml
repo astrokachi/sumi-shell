@@ -281,28 +281,22 @@ PanelWindow {
   Rectangle {
     id: panel
     x: Math.round((parent.width - width) / 2)
-    // Hangs straight under the pill's time, centred on it so the pill and
-    // the calendar read as one island.
-    y: cal.host.barSize + Style.space(-4)
+    // Under the time that opens it, a little clear of the bar: a card of its
+    // own, like the control center.
+    y: cal.host.barSize + Style.space(8)
     width: cal.gridWidth + Style.space(28)
     height: body.implicitHeight + Style.space(28)
-    radius: cal.ds.rIsland
-    color: "transparent"
+    // The bar's colour (solid, glass or clear, as the bar is set).
+    radius: cal.ds.rPanel
+    color: cal.host.panelBackground
+    border.width: 1
+    border.color: cal.ds.line
     // Opens from the time in the bar, not from the middle of the card.
     transform: Scale {
       origin.x: SumiMotion.originX(panel, cal.anchorItem, panel.width / 2)
       origin.y: 0
       xScale: cal.ds.settleFrom + (1 - cal.ds.settleFrom) * cal.appear
       yScale: xScale
-    }
-
-    SumiIsland {
-      anchors.fill: parent
-      radius: cal.ds.rIsland
-      color: cal.ds.island
-      flushTop: true
-      shadowAbove: false
-      strength: cal.appear
     }
 
     focus: cal.wanted

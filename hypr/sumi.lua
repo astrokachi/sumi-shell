@@ -63,12 +63,9 @@ hl.layer_rule({
 -- so their slight translucency reads as glass rather than see-through. The
 -- Sumi surfaces stay mapped while closed (they open instantly that way) but
 -- shrink to one pixel, so this rule costs nothing while they're hidden.
--- Not the island cards (control center, launcher, calendar, tray on the
--- sumi-* layers): they are opaque, so all the blur ever reached was their
--- soft shadow, which it smeared into a grey halo over the bar.
 hl.layer_rule({
 	match = {
-		namespace = "^(omarchy-menu|omarchy-notifications|omarchy-osd|omarchy-polkit|omarchy-clipboard|omarchy-emojis|omarchy-reminders|omarchy-dock-apps|omarchy-image-selector)$",
+		namespace = "^(omarchy-menu|omarchy-notifications|omarchy-osd|omarchy-polkit|omarchy-clipboard|omarchy-emojis|omarchy-reminders|omarchy-dock-apps|omarchy-image-selector|sumi-cc|sumi-control|sumi-calendar|sumi-tray)$",
 	},
 	blur = true,
 	ignore_alpha = 0.3,

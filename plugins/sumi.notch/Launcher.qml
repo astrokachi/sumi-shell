@@ -3,6 +3,7 @@ import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Quickshell.Widgets
 import qs.Commons
 import "Icons.js" as Icons
 import "SumiMotion.js" as SumiMotion
@@ -291,9 +292,9 @@ PanelWindow {
           }
         }
 
-      // A card hanging straight under the pill, as in the reference: black,
-      // no outline, soft shadow. Clipped to its bottom corners, so rows
-      // scroll away under the top edge the way they do under the pill.
+      // A panel of its own a little way down the screen, where the eye goes
+      // for a search: the bar's colour (solid, glass or clear, as the bar is
+      // set) with a hairline edge, and its rows clipped to its corners.
       Rectangle {
         id: card
         // A keyboard-opened launcher has no trigger to grow from; its top
@@ -307,23 +308,22 @@ PanelWindow {
         width: Style.space(520)
         height: column.implicitHeight
         x: Math.round((parent.width - width) / 2)
-        y: launcher.host.barSize + Style.space(-4)
-
-        SumiIsland {
-          anchors.fill: parent
-          radius: launcher.ds.rIsland
-          color: launcher.ds.island
-          flushTop: true
-          shadowAbove: false
-          strength: launcher.appear
-        }
+        y: Math.round(parent.height * 0.15)
+        radius: launcher.ds.rPanel
+        color: launcher.host.panelBackground
+        border.width: 1
+        border.color: launcher.ds.line
 
         MouseArea { anchors.fill: parent }
 
-        // The rows, clipped to the card's bottom corners.
-        Item {
+        // The rows, clipped to the card's rounded corners (a plain clip is
+        // square, and the footer's fill showed past the curve), inside the
+        // hairline.
+        ClippingRectangle {
           anchors.fill: parent
-          clip: true
+          anchors.margins: 1
+          radius: launcher.ds.rPanel - 1
+          color: "transparent"
 
         Column {
           id: column

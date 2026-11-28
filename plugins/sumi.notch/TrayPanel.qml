@@ -361,21 +361,13 @@ PanelWindow {
     width: Style.space(288)
     height: Math.min(cardBody.implicitHeight, Style.space(480)) + Style.space(12)
     x: Math.round(Math.max(Style.space(8), Math.min(tray.screenWidth - width - Style.space(8), tray.latchedRight + Style.space(8) - width)))
-    // Hangs straight under the bar's tray glyph, like every other island.
-    y: tray.host.barSize + Style.space(-4)
-    radius: tray.ds.rIsland
-    // Black, like every island, so the tray reads as the same piece of
-    // hardware as the pill rather than a themed window.
-    color: "transparent"
-
-    SumiIsland {
-      anchors.fill: parent
-      radius: tray.ds.rIsland
-      color: tray.ds.island
-      flushTop: true
-      shadowAbove: false
-      strength: tray.appear
-    }
+    // Under the bar's tray glyph, a little clear of the bar, in the bar's
+    // colour (solid, glass or clear, as the bar is set).
+    y: tray.host.barSize + Style.space(8)
+    radius: tray.ds.rPanel
+    color: tray.host.panelBackground
+    border.width: 1
+    border.color: tray.ds.line
 
     // Out at the right edge, the tray button is the hinge.
     transform: Scale {
